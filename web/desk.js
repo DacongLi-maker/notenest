@@ -1,0 +1,244 @@
+'use strict';
+
+// 灵感暗格的创作对话：按钮在盒子上方，建议与聊天都出现在右侧对话框
+// 依赖 app.js 里已有的 postDeepSeek / requestWritingSuggestions / startWriting 等全局函数
+
+let deskMessages = [];
+let deskThinking = false;
+let deskGroup = null;
+let deskAdviceItems = [];
+
+const deskBodyEl = document.getElementById('deskBody');
+const deskInputEl = document.getElementById('deskInput');
+const deskSendEl = document.getElementById('deskSend');
+const deskGoCreateEl = document.getElementById('deskGoCreate');
+
+function renderDeskChat() {
+  if (!deskBodyEl) {
+    return;
+  }
+
+  deskBodyEl.innerHTML = '';
+
+  if (deskMessages.length === 0 && !deskThinking) {
+    const emptyEl = document.createElement('div');
+    emptyEl.className = 'desk-empty';
+
+    const avatarEl = document.createElement('img');
+    avatarEl.className = 'desk-avatar';
+    avatarEl.src = 'assets/kanshan-scholar.png';
+    avatarEl.alt = '刘看山';
+    emptyEl.appendChild(avatarEl);
+
+    const bubbleEl = document.createElement('p');
+    bubbleEl.className = 'desk-bubble';
+    bubbleEl.textContent = '点左边任意盒子上方的「给点创作建议」，我们从那一盒素材聊起。';
+    emptyEl.appendChild(bubbleEl);
+
+    deskBodyEl.appendChild(emptyEl);
+    return;
+  }
+
+  deskMessages.forEach(function (message) {
+    const rowEl = document.createElement('div');
+    rowEl.className = 'desk-row' + (message.role === 'user' ? ' is-user' : '');
+
+    if (message.role !== 'user') {
+      const avatarEl = document.createElement('img');
+      avatarEl.className = 'desk-avatar';
+      avatarEl.src = 'assets/kanshan-scholar.png';
+      avatarEl.alt = '刘看山';
+      rowEl.appendChild(avatarEl);
+    }
+
+    const bubbleEl = document.createElement('p');
+    bubbleEl.className = 'desk-bubble' + (message.status === 'error' ? ' is-error' : '');
+    bubbleEl.textContent = message.text;
+    rowEl.appendChild(bubbleEl);
+
+    deskBodyEl.appendChild(rowEl);
+  });
+
+  if (deskThinking) {
+    const rowEl = document.createElement('div');
+    rowEl.className = 'desk-row';
+
+    const avatarEl = document.createElement('img');
+    avatarEl.className = 'desk-avatar';
+    avatarEl.src = 'assets/kanshan-scholar.png';
+    avatarEl.alt = '刘看山';
+    rowEl.appendChild(avatarEl);
+
+    const typingEl = document.createElement('p');
+    typingEl.className = 'desk-bubble desk-typing';
+    typingEl.textContent = '看山正在想…';
+    rowEl.appendChild(typingEl);
+
+    deskBodyEl.appendChild(rowEl);
+  }
+
+  deskBodyEl.scrollTop = deskBodyEl.scrollHeight;
+}
+
+// 盒子上方按钮：只基于这一盒素材生成建议，送进右侧对话
+async function requestDeskAdvice(group) {
+  if (deskThinking || !group || group.fragments.length === 0) {
+    return;
+  }
+
+  deskGroup = group;
+  deskMessages = [];
+  deskAdviceItems = [];
+
+  if (deskGoCreateEl) {
+    deskGoCreateEl.hidden = true;
+  }
+
+  if (!getApiKey() && !useBackendAI()) {
+    deskMessages.push({ role: 'ai', status: 'error', text: '请先在设置里填入 key，或启动本地代理。' });
+    renderDeskChat();
+    return;
+  }
+
+  deskThinking = true;
+  renderDeskChat();
+
+  try {
+    const suggestions = await requestWritingSuggestions(group.fragments);
+    deskThinking = false;
+    deskAdviceItems = Array.isArray(suggestions) ? suggestions : [];
+
+    adviceState[getGroupKey(group)] = { status: 'done', items: deskAdviceItems };
+
+    deskMessages.push({
+      role: 'ai',
+      text:
+        '围绕「' + group.topic + '」这一盒，我想到几个可以往下写的地方：\n\n' +
+        deskAdviceItems.map(function (item, index) {
+          return (index + 1) + '. ' + item;
+        }).join('\n') +
+        '\n\n你想先聊哪一个？'
+    });
+
+    renderDeskChat();
+
+    if (deskGoCreateEl) {
+      deskGoCreateEl.hidden = false;
+    }
+  } catch (error) {
+    deskThinking = false;
+    deskMessages.push({
+      role: 'ai',
+      status: 'error',
+      text: '获取建议失败：' + (error && error.message ? error.message : '未知错误')
+    });
+    renderDeskChat();
+  }
+}
+
+// 追问：纯文本回合，不解析 JSON
+async function requestDeskReply(group, history, text) {
+  const fragmentLines = group.fragments.map(function (fragment) {
+    const label = KIND_LABELS[fragment.kind] || '未定';
+    return '[' + label + '] ' + fragment.text;
+  }).join('\n');
+
+  const messages = [
+    {
+      role: 'system',
+      content:
+        '你是刘看山，坐在用户旁边一起整理素材的创作伙伴。' +
+        '只基于给出的素材聊思路：可以提问、提醒盲点、给结构建议，但不替用户写正文，也不判断对错，判断权留给用户。' +
+        '回答用中文纯文本，3 到 6 句，具体、克制，不列长清单。'
+    },
+    {
+      role: 'user',
+      content:
+        '这个盒子的素材：\n' + fragmentLines +
+        (deskAdviceItems.length
+          ? '\n\n刚才给出的建议：\n' + deskAdviceItems.map(function (item) { return '· ' + item; }).join('\n')
+          : '')
+    }
+  ];
+
+  history.forEach(function (message) {
+    messages.push({
+      role: message.role === 'user' ? 'user' : 'assistant',
+      content: message.text
+    });
+  });
+
+  messages.push({ role: 'user', content: text });
+
+  return postDeepSeek(messages, 800, 30000);
+}
+
+async function sendDeskMessage() {
+  if (deskThinking) {
+    return;
+  }
+
+  const text = deskInputEl.value.trim();
+
+  if (!text) {
+    deskInputEl.focus();
+    return;
+  }
+
+  if (!deskGroup) {
+    deskMessages.push({ role: 'ai', status: 'error', text: '先在左边挑一个盒子，点「给点创作建议」。' });
+    renderDeskChat();
+    return;
+  }
+
+  const history = deskMessages.slice();
+
+  deskInputEl.value = '';
+  deskThinking = true;
+  deskMessages.push({ role: 'user', text: text });
+  renderDeskChat();
+
+  try {
+    const reply = await requestDeskReply(deskGroup, history, text);
+    deskThinking = false;
+    deskMessages.push({ role: 'ai', text: reply });
+    renderDeskChat();
+    deskInputEl.focus();
+  } catch (error) {
+    deskThinking = false;
+    deskMessages.push({
+      role: 'ai',
+      status: 'error',
+      text: '回应失败：' + (error && error.message ? error.message : '未知错误')
+    });
+    renderDeskChat();
+  }
+}
+
+if (deskSendEl) {
+  deskSendEl.addEventListener('click', sendDeskMessage);
+}
+
+if (deskInputEl) {
+  deskInputEl.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter') {
+      sendDeskMessage();
+    }
+  });
+}
+
+if (deskGoCreateEl) {
+  deskGoCreateEl.addEventListener('click', function () {
+    if (!deskGroup) {
+      return;
+    }
+
+    if (deskAdviceItems.length > 0) {
+      adviceState[getGroupKey(deskGroup)] = { status: 'done', items: deskAdviceItems };
+    }
+
+    startWriting(deskGroup);
+  });
+}
+
+renderDeskChat();

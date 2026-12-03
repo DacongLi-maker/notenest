@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>灵感暗格</title>
+  <!-- 引入面板样式 -->
+  <link rel="stylesheet" href="panel.css" />
+</head>
+<body>
+  <!-- 顶部：标题 + 碎片总数 -->
+  <header class="panel-header">
+    <h1 class="panel-title">灵感暗格</h1>
+    <span class="panel-count" id="count">共 0 条</span>
+  </header>
+
+  <!-- 顶部切换标签：灵感暗格 / 草稿自检 -->
+  <nav class="panel-tabs">
+    <button type="button" class="panel-tab is-active" id="tabFragments">灵感暗格</button>
+    <button type="button" class="panel-tab" id="tabReview">草稿自检</button>
+  </nav>
+
+  <!-- 中间：碎片卡片列表（内容由 panel.js 生成） -->
+  <main class="panel-list" id="list"></main>
+
+  <!-- 草稿自检页：默认隐藏，点顶部「草稿自检」切换过来 -->
+  <section class="review-view" id="reviewView" hidden>
+    <!-- 参考区：从暗格「去创作」带过来的创作建议和灵感碎片，默认展开 -->
+    <div class="reference-area" id="referenceArea" hidden>
+      <button type="button" class="reference-toggle" id="referenceToggle">▾ 收起参考区</button>
+
+      <div class="reference-body" id="referenceBody">
+        <!-- 第一块：这一组之前的 AI 创作建议（只读） -->
+        <section class="reference-block">
+          <h3 class="reference-block-title">💡 创作建议</h3>
+          <div id="referenceAdvice"></div>
+        </section>
+
+        <!-- 第二块：这一组的灵感碎片，按类别分组成小卡片（只读） -->
+        <section class="reference-block">
+          <h3 class="reference-block-title">📎 你的灵感碎片</h3>
+          <div id="referenceFragments"></div>
+        </section>
+      </div>
+    </div>
+
+    <textarea
+      id="draftInput"
+      class="draft-input"
+      placeholder="参考上方你攒的料，在这里写成一段话……"
+    ></textarea>
+
+    <button type="button" class="draft-review-button" id="draftReviewButton">让 AI 挑挑刺</button>
+
+    <!-- AI 的质疑列表显示在这里 -->
+    <div class="draft-result" id="draftResult"></div>
+
+    <!-- 看完第一轮质疑后，可以在这里继续对话 -->
+    <div class="draft-chat" id="draftChat" hidden>
+      <p class="draft-chat-notice">这些是帮你发现盲点的提问，不是说你错了</p>
+
+      <!-- 对话气泡区 -->
+      <div class="chat-messages" id="chatMessages"></div>
+
+      <div class="chat-input-row">
+        <input
+          type="text"
+          id="chatInput"
+          class="chat-input"
+          placeholder="回应某条质疑，或问「这条我该怎么想」……"
+        />
+        <button type="button" class="chat-send-button" id="chatSendButton">发送</button>
+      </div>
+
+      <p class="draft-chat-footnote">改不改、怎么改，由你决定</p>
+    </div>
+  </section>
+
+  <!-- 底部：设置 + 清空按钮 -->
+  <footer class="panel-footer" id="panelFooter">
+    <div class="footer-row">
+      <button type="button" class="settings-toggle" id="settingsButton">设置</button>
+      <div class="footer-actions">
+        <button type="button" class="export-button" id="exportButton">导出</button>
+        <button type="button" class="sync-button" id="syncButton">同步到工作台</button>
+        <button type="button" class="clear-button" id="clearButton">清空暗格</button>
+      </div>
+    </div>
+
+    <!-- 同步结果的一行小字提示 -->
+    <p class="sync-status" id="syncStatus"></p>
+
+    <!-- 设置区：默认收起，点「设置」展开 -->
+    <section class="settings-panel" id="settingsPanel">
+      <label class="settings-label" for="deepseekKeyInput">DeepSeek API Key</label>
+      <input
+        type="password"
+        id="deepseekKeyInput"
+        class="settings-input"
+        placeholder="sk-..."
+        autocomplete="off"
+      />
+      <button type="button" class="settings-save" id="saveKeyButton">保存</button>
+      <p class="settings-hint">密钥只保存在你的浏览器本地，不会上传到任何服务器</p>
+      <p class="settings-status" id="settingsStatus">使用本地规则分类</p>
+    </section>
+  </footer>
+
+  <!-- 拼装骨架弹层：默认隐藏，点「看看能怎么拼」后打开 -->
+  <div class="skeleton-overlay" id="skeletonOverlay">
+    <div class="skeleton-dialog">
+      <div class="skeleton-head">
+        <h2 class="skeleton-title" id="skeletonTitle">拼装骨架</h2>
+        <button type="button" class="skeleton-close" id="skeletonClose" title="关闭">×</button>
+      </div>
+
+      <div class="skeleton-body" id="skeletonBody"></div>
+
+      <p class="skeleton-footnote">
+        这些都是你自己存下的原话。接下来由你把它们写成一段话——我们不替你写。
+      </p>
+    </div>
+  </div>
+
+  <!-- 先加载分组/分类逻辑，再加载面板逻辑 -->
+  <script src="engine.js"></script>
+  <script src="panel.js"></script>
+</body>
+</html>

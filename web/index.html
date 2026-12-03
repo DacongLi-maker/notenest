@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <script data-aiworks-event-tracking-bridge="1" data-aiworks-event-tracking-sha256="sha256-EoPGuFoq/s3r6h+3VAlMJ15toAPmybAFkhWE58QcZqI=" data-aiworks-event-tracking-ticket="__AIWORKS_EVENT_TRACKING_TICKET__">(()=>{try{const current=document.currentScript,ticket=current&&current.dataset.aiworksEventTrackingTicket,placeholder='__'+'AIWORKS_EVENT_TRACKING_TICKET'+'__';if(!ticket||ticket===placeholder)return;let sent=false;const send=data=>{if(sent)return false;let body;try{body=JSON.stringify({...data,deploy_uuid:ticket})}catch{return false}if(new TextEncoder().encode(body).byteLength>1048576)return false;sent=true;fetch("https://tracking.aiworks.site/api/v1/event_tracking",{method:'POST',headers:{'content-type':'application/json'},body,credentials:'omit',referrerPolicy:'no-referrer',keepalive:true}).catch(()=>{});return true};if(self===top){const pageShow=()=>send({member_id:null,member_hash_id:null,client_id:null,element_type:'Page',log_type:'Show',view_url:location.href,is_iframe_show:0,client_timestamp:Date.now(),p_platform:'desktopweb'});if(document.readyState==='complete')queueMicrotask(pageShow);else addEventListener('load',pageShow,{once:true});return}const allowed=origin=>{try{const url=new URL(origin),host=url.hostname.toLowerCase();return url.protocol==='https:'&&(host==='zhihu.com'||host.endsWith('.zhihu.com'))}catch{return false}};const receive=event=>{if(sent||event.source!==parent||!allowed(event.origin))return;const data=event.data;if(!data||Array.isArray(data)||Object.prototype.toString.call(data)!=='[object Object]')return;if(send(data))removeEventListener('message',receive)};addEventListener('message',receive)}catch{}})();</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>notenest</title>
+  <link rel="stylesheet" href="app.css?v=20261201t" />
+</head>
+<body>
+  <div class="app">
+    <!-- 左侧竖排侧边栏：品牌 + 线性图标导航 -->
+    <aside class="sidebar">
+      <div class="brand" title="notenest">
+        <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 2.5 15 9l6.5 3-6.5 3-3 6.5-3-6.5L2.5 12 9 9z" />
+        </svg>
+      </div>
+
+      <nav class="side-nav" aria-label="主导航">
+        <button type="button" class="panel-tab nav-tab is-active" id="tabZhihu" title="灵感集市" aria-label="灵感集市">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="8.5" />
+            <path d="M15.5 8.5 13.2 13.2 8.5 15.5l2.3-4.7z" />
+          </svg>
+        </button>
+        <button type="button" class="panel-tab nav-tab" id="tabFragments" title="灵感暗格" aria-label="灵感暗格">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9.5h16M5.5 9.5V19h13V9.5" />
+            <path d="M3.5 6.5h17v3h-17z" />
+            <path d="M10 12.5h4" />
+          </svg>
+        </button>
+        <button type="button" class="panel-tab nav-tab" id="tabReview" title="草稿自检" aria-label="草稿自检">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 3.5h8.5L19 8v12.5H6z" />
+            <path d="M14 3.5V8h5" />
+            <path d="M9 12.5h6M9 16h4" />
+          </svg>
+        </button>
+      </nav>
+
+      <div class="seal" aria-hidden="true">念</div>
+
+      <div class="sidebar-line" aria-hidden="true"></div>
+    </aside>
+
+    <!-- 右侧主区：木墙 + 天窗暖光 -->
+    <div class="main">
+      <!-- 顶部：标题 + 碎片总数 -->
+      <header class="panel-header">
+        <h1 class="panel-title">notenest</h1>
+        <span class="panel-count" id="count">共 0 条</span>
+      </header>
+
+    <!-- ===== 逛知乎页：默认首屏 ===== -->
+    <div class="zhihu-view" id="zhihuView">
+      <!-- 顶部：搜索框横跨整页 -->
+      <section class="zhihu-entry">
+        <p class="zhihu-lead">看看作者关注的方向，从里面挑点能启发你的素材</p>
+
+        <div class="zhihu-search-row">
+          <input
+            type="text"
+            id="zhihuSearchInput"
+            class="zhihu-search-input"
+            placeholder="搜一个话题，比如 县医院 看病"
+            autocomplete="off"
+          />
+          <button type="button" class="primary-button" id="zhihuSearchButton">还想找什么素材</button>
+        </div>
+
+        <!-- 状态提示（没填 key / 出错 / 搜索为空） -->
+        <p class="zhihu-status" id="zhihuFeedStatus"></p>
+      </section>
+
+      <!-- 搜索框下方：左（推荐 / 搜索结果） + 右（热榜） -->
+      <div class="zhihu-columns">
+        <section class="zhihu-col zhihu-col-main">
+          <div class="zhihu-col-head">
+            <h3 class="zhihu-section-title" id="zhihuFeedTitle">📚 为你挑的素材</h3>
+            <button type="button" class="zhihu-back" id="zhihuBackButton" hidden>← 返回推荐</button>
+          </div>
+          <p class="zhihu-note" id="zhihuMarketNote" hidden></p>
+          <p class="zhihu-note" id="zhihuMarketDemoNote" hidden>当前为演示版，基于作者的兴趣；正式版将根据你自己的知乎数据为你挑选</p>
+          <div class="zhihu-feed zhihu-col-body" id="zhihuMarketList"></div>
+        </section>
+
+        <aside class="zhihu-col zhihu-col-hot">
+          <div class="zhihu-col-head">
+            <h3 class="zhihu-section-title">🔥 今天大家在聊</h3>
+          </div>
+          <div class="zhihu-feed zhihu-col-body" id="zhihuHotList"></div>
+        </aside>
+      </div>
+
+      <!-- 阅读区：点热榜 / 搜索结果后显示 -->
+      <section class="zhihu-reader" id="zhihuReader" hidden>
+        <!-- 返回条：阅读态下左栏被隐藏，返回入口必须放在这里 -->
+        <div class="zhihu-reader-bar">
+          <button type="button" class="zhihu-back" id="zhihuReaderBack">← 返回素材列表</button>
+          <p class="zhihu-reader-hint">划选一句让你有想法的话，就能存进暗格</p>
+        </div>
+
+        <div class="zhihu-reader-scroll">
+          <h2 class="zhihu-reader-title" id="zhihuReaderTitle"></h2>
+          <p class="zhihu-reader-meta" id="zhihuReaderMeta"></p>
+          <article class="zhihu-reader-body" id="zhihuReaderBody"></article>
+          <a class="zhihu-reader-link" id="zhihuReaderLink" target="_blank" rel="noopener">看知乎原文 ↗</a>
+        </div>
+      </section>
+    </div>
+
+    <!-- ===== 灵感暗格页：左书柜 + 右创作对话 ===== -->
+    <div class="fragments-view" id="fragmentsView" hidden>
+      <div class="fragments-columns">
+        <!-- 左栏（约 61.8%）：书柜 -->
+        <div class="fragments-left">
+          <!-- 书柜：内部 2×2 四格（内容由 app.js 生成） -->
+          <main class="panel-list" id="list"></main>
+        </div>
+
+        <!-- 右栏（约 38.2%）：录入 + AI 创作对话框（本步只做外壳） -->
+        <aside class="fragments-right">
+          <!-- 录入区：一条想法 + 贴一段话（次要入口折叠） -->
+          <section class="compose">
+            <!-- 一张能写一段的便利贴：写完直接存入暗格 -->
+            <div class="sticky-note">
+              <textarea
+                id="quickInput"
+                class="sticky-note-input"
+                placeholder="此时此刻，你又想到了什么素材？写在横线上，存进暗格。"
+              ></textarea>
+
+              <div class="sticky-note-actions">
+                <button type="button" class="primary-button" id="quickSave">存入暗格</button>
+                <span class="compose-status" id="saveStatus"></span>
+              </div>
+            </div>
+
+            <p class="compose-hint">碎片只存在这台电脑的浏览器里（localStorage），不会上传到任何服务器。</p>
+          </section>
+
+          <!-- AI 创作对话框：这一步只搭外壳，内部先放占位 -->
+          <section class="ai-desk" aria-label="创作对话">
+            <header class="ai-desk-head">
+              <span class="ai-desk-title">创作对话</span>
+            </header>
+
+            <div class="ai-desk-body" id="deskBody"></div>
+
+            <div class="desk-create-row">
+              <button type="button" class="desk-go-create" id="deskGoCreate" hidden>去创作 →</button>
+            </div>
+
+            <footer class="ai-desk-foot desk-input-row">
+              <input type="text" id="deskInput" class="desk-input" placeholder="回应或追问刘看山…" autocomplete="off" />
+              <button type="button" class="desk-send" id="deskSend">发送</button>
+            </footer>
+          </section>
+        </aside>
+      </div>
+    </div>
+
+    <!-- ===== 草稿自检页：左栏写作 + 右栏质疑，黄金分割分栏 ===== -->
+    <section class="review-view" id="reviewView" hidden>
+      <div class="review-columns">
+        <!-- 左栏（约 61.8%）：参考区 → 信纸写作区 → 发到哪里 -->
+        <div class="review-left">
+          <!-- 参考区：从「去创作」带过来的创作建议和灵感碎片，可收起 -->
+          <div class="reference-area" id="referenceArea" hidden>
+            <button type="button" class="reference-toggle" id="referenceToggle">▾ 收起参考区</button>
+
+            <div class="reference-body" id="referenceBody">
+              <!-- 第一块：这一组之前的 AI 创作建议（只读） -->
+              <section class="reference-block">
+                <h3 class="reference-block-title">创作建议</h3>
+                <div id="referenceAdvice"></div>
+              </section>
+
+              <!-- 第二块：这一组的灵感碎片，按类别分组成小卡片（只读） -->
+              <section class="reference-block">
+                <h3 class="reference-block-title">你的灵感碎片</h3>
+                <div id="referenceFragments"></div>
+              </section>
+            </div>
+          </div>
+
+          <!-- 信纸写作区 -->
+          <section class="draft-desk">
+            <div class="draft-quill" aria-hidden="true">
+              <svg viewBox="0 0 48 48">
+                <path d="M38 6c-9 1-17 6-21 14-2 4-2 8-1 11l-5 5 3 3 5-5c3 1 7 1 11-1 8-4 13-12 14-21z" />
+                <path d="M18 30c4-7 9-11 16-14" />
+              </svg>
+            </div>
+
+            <h3 class="draft-heading">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 20l4-1 10-10a2.1 2.1 0 0 0-3-3L5 16l-1 4z" />
+                <path d="M13.5 6.5l3 3" />
+              </svg>
+              在这里写下你的草稿
+            </h3>
+
+            <!-- 恢复提示：有存过的草稿时出现，3 秒后淡出 -->
+            <p class="draft-restore-tip" id="draftRestoreTip" hidden>✓ 上次的草稿已为你恢复</p>
+
+            <textarea
+              id="draftInput"
+              class="draft-input"
+              placeholder="把上面攒的料，顺手写成一段话吧——想到哪写到哪，不用一次写完整……"
+            ></textarea>
+
+            <!-- 空纸时坐在纸角的小书童 -->
+            <img
+              class="draft-scholar"
+              src="assets/kanshan-scholar-quill.png"
+              alt=""
+              aria-hidden="true"
+            />
+
+            <div class="draft-actions">
+              <button type="button" class="draft-clear-button" id="draftClearButton" hidden>清空草稿</button>
+              <button type="button" class="draft-review-button" id="draftReviewButton">让 AI 挑挑刺</button>
+            </div>
+          </section>
+
+          <!-- ===== 发到哪里：调知乎开放平台推荐真实问题 ===== -->
+          <section class="recommend">
+            <h3 class="recommend-title">发到哪里</h3>
+
+            <div class="recommend-row">
+              <button type="button" class="recommend-action" id="recommendButton">完成创作了？帮你匹配真实问题</button>
+            </div>
+
+            <p class="recommend-status" id="recommendStatus"></p>
+
+            <!-- 常驻提示：有推荐结果时和结果一起出现 -->
+            <p class="recommend-copy-tip" id="recommendCopyTip" hidden>点下面任意一个问题，会先帮你复制好草稿；到问题页点「写回答」，直接粘贴就行</p>
+
+            <!-- 结果列表：拿到数据前一直隐藏 -->
+            <div class="recommend-results" id="recommendResults" hidden></div>
+
+            <p class="recommend-hint">调用知乎开放平台推荐真实问题，每天限 100 次</p>
+          </section>
+        </div>
+
+        <!-- 右栏（约 38.2%）：和看山的对话式质疑 -->
+        <aside class="review-right">
+          <!-- ===== 对话区：第一轮质疑 + 后续来回 ===== -->
+          <div class="chat-area" id="chatArea" hidden>
+            <header class="chat-head">
+              <span class="chat-head-name">刘看山</span>
+              <!-- 读过作者旧作时显示（没读到就不显示） -->
+              <p class="review-history-note" id="reviewHistoryNote" hidden></p>
+            </header>
+
+            <!-- 气泡区（看山一侧 / 我一侧） -->
+            <div class="chat-log" id="chatLog"></div>
+
+            <!-- 回应输入框：可以回应某条质疑、辩解，或问「这条我该怎么想」 -->
+            <div class="chat-compose">
+              <input
+                type="text"
+                id="chatInput"
+                class="chat-input"
+                placeholder="回应某条质疑、说说你的理由…"
+                autocomplete="off"
+              />
+              <button type="button" class="chat-send" id="chatSend">发送</button>
+            </div>
+
+            <!-- 气泡区底部定调 -->
+            <p class="chat-footnote">怎么改、改不改，由你决定</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 底部：设置 + 导入 + 清空按钮 -->
+    <footer class="panel-footer" id="panelFooter">
+      <div class="footer-row">
+        <button type="button" class="settings-toggle" id="settingsButton">设置</button>
+        <div class="footer-actions">
+          <button type="button" class="import-button" id="importButton">导入</button>
+          <button type="button" class="clear-button" id="clearButton">清空暗格</button>
+        </div>
+      </div>
+
+      <!-- 隐藏的文件选择框：只接受 .json，由「导入」按钮触发 -->
+      <input type="file" id="importInput" class="import-input" accept=".json,application/json" />
+
+      <!-- 设置区：默认收起，点「设置」展开 -->
+      <section class="settings-panel" id="settingsPanel">
+        <p class="settings-hint">AI 能力与知乎素材已由服务端直接提供，无需填写任何密钥。</p>
+        <p class="settings-hint">密钥只保存在服务器上，浏览器不会接触、也不会发送任何凭据。</p>
+        <p class="settings-status is-enabled" id="settingsStatus">✅ AI 能力已就绪</p>
+        <p class="settings-status is-enabled" id="zhihuStatus">✅ 知乎素材已就绪</p>
+      </section>
+    </footer>
+    </div><!-- /.main -->
+  </div>
+
+  <!-- 划选浮层：选中正文后出现在选区下方 -->
+  <div class="select-popover" id="selectPopover" hidden>
+    <div class="select-popover-actions" id="selectPopoverActions">
+      <button type="button" class="select-popover-button" id="selectSaveButton">存进暗格</button>
+      <button type="button" class="select-popover-button is-ghost" id="selectNoteButton">＋写一句</button>
+    </div>
+
+    <!-- 点「＋写一句」后展开的附注输入行 -->
+    <div class="select-popover-note" id="selectPopoverNote" hidden>
+      <input
+        type="text"
+        id="selectNoteInput"
+        class="select-popover-input"
+        placeholder="写一句你的想法（可留空）"
+        autocomplete="off"
+      />
+      <button type="button" class="primary-button" id="selectNoteSave">存入</button>
+    </div>
+  </div>
+
+  <!-- 格子详情：像一张泛黄旧书页 -->
+  <div class="cell-modal" id="cellModal" hidden>
+    <div class="cell-modal-mask" data-cell-close="1"></div>
+    <article class="cell-modal-page" role="dialog" aria-modal="true" aria-labelledby="cellModalTitle">
+      <button type="button" class="cell-modal-close" id="cellModalClose" title="关闭">×</button>
+      <h2 class="cell-modal-title" id="cellModalTitle">问题格</h2>
+      <div class="cell-modal-list" id="cellModalList"></div>
+    </article>
+  </div>
+
+  <!-- 删除确认 -->
+  <div class="confirm-modal" id="confirmModal" hidden>
+    <div class="confirm-mask" data-confirm-cancel="1"></div>
+    <div class="confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="confirmText">
+      <p class="confirm-text" id="confirmText">你确定要删除这个灵感小盒吗</p>
+      <div class="confirm-actions">
+        <button type="button" class="confirm-cancel" id="confirmCancel">取消</button>
+        <button type="button" class="confirm-ok" id="confirmOk">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 剪贴板被拒：手动复制浮层 -->
+  <div class="copy-fallback" id="copyFallback" hidden>
+    <div class="copy-fallback-mask" data-copy-close="1"></div>
+    <div class="copy-fallback-card" role="dialog" aria-modal="true" aria-labelledby="copyFallbackTitle">
+      <h3 class="copy-fallback-title" id="copyFallbackTitle">复制失败，请手动复制（已为你选中）</h3>
+      <textarea
+        class="copy-fallback-text"
+        id="copyFallbackText"
+        readonly
+        spellcheck="false"
+      ></textarea>
+      <div class="copy-fallback-actions">
+        <button type="button" class="copy-fallback-cancel" id="copyFallbackClose">关闭</button>
+        <button type="button" class="copy-fallback-open" id="copyFallbackOpen">打开知乎问题</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 轻提示：插件同步时用，不打断操作 -->
+  <div class="toast" id="toast" hidden></div>
+
+  <!-- 拼装骨架弹层：默认隐藏，点「看看能怎么拼」后打开 -->
+  <div class="skeleton-overlay" id="skeletonOverlay">
+    <div class="skeleton-dialog">
+      <div class="skeleton-head">
+        <h2 class="skeleton-title" id="skeletonTitle">拼装骨架</h2>
+        <button type="button" class="skeleton-close" id="skeletonClose" title="关闭">×</button>
+      </div>
+
+      <div class="skeleton-body" id="skeletonBody"></div>
+
+      <p class="skeleton-footnote">
+        这些都是你自己存下的原话。接下来由你把它们写成一段话——我们不替你写。
+      </p>
+    </div>
+  </div>
+
+  <!-- 带版本号，避免浏览器用上旧缓存（之前确实遇到过旧 JS 仍读已删除节点的问题） -->
+  <script src="app.js?v=20261201t"></script>
+  <script src="desk.js?v=20261201t"></script>
+</body>
+</html>

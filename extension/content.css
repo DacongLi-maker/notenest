@@ -1,0 +1,134 @@
+/* ===== 选中文字后浮出的面板 =====
+   配色对齐 NoteNest 朝念夕拾 工作台（宣纸书卷风）
+   --bg-card #fdfaf3 / --ink #3a3228 / --ink-soft #6b6153
+   --cinnabar #b94a3b / --line #e0d6c2 / --tape #d4c4a8
+*/
+.first-reader-popup {
+  /* 固定在屏幕上，位置由 content.js 计算后设置 */
+  position: fixed;
+  left: 0;
+  top: 0;
+
+  /* 默认隐藏，只有加上 is-visible 这个 class 才显示 */
+  display: none;
+
+  /* 米白卡片，带一点纸质感 */
+  padding: 7px;
+  background-color: #fdfaf3;
+  border: 1px solid #e0d6c2;
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(58, 50, 40, 0.16);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+
+  /* z-index 取最大值，确保不被知乎页面元素遮挡 */
+  z-index: 2147483647;
+}
+
+/* 需要显示时加上这个 class */
+.first-reader-popup.is-visible {
+  display: block;
+}
+
+/* 两个按钮并排 */
+.first-reader-button-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 展开输入框时，整行按钮隐藏，只留下方的「存入」按钮 */
+.first-reader-button-row.is-hidden {
+  display: none;
+}
+
+/* 左边主按钮「存进暗格」：朱砂红，一键直接存 */
+.first-reader-save-button {
+  padding: 6px 12px;
+  border: none;
+  border-radius: 7px;
+  background-color: #b94a3b;
+  color: #fffdf8;
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.first-reader-save-button:hover {
+  background-color: #a63f31;
+}
+
+/* 右边次按钮「＋写一句」：米白底、浅驼边、墨褐字 */
+.first-reader-note-button {
+  padding: 4px 9px;
+  border: 1px solid #e0d6c2;
+  border-radius: 7px;
+  background-color: #f5f0e6;
+  color: #6b6153;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.first-reader-note-button:hover {
+  background-color: #efe7d8;
+  border-color: #d4c4a8;
+}
+
+/* 附注输入区：默认隐藏，展开时加 is-visible */
+.first-reader-note-box {
+  display: none;
+  margin-top: 7px;
+}
+
+.first-reader-note-box.is-visible {
+  display: block;
+}
+
+/* 单行输入框，宽度约 240px */
+.first-reader-note-input {
+  display: block;
+  box-sizing: border-box;
+  width: 240px;
+  padding: 6px 9px;
+  border: 1px solid #e0d6c2;
+  border-radius: 7px;
+  background-color: #fffdf8;
+  color: #3a3228;
+  font-size: 13px;
+  line-height: 1.4;
+  outline: none;
+  font-family: inherit;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.first-reader-note-input::placeholder {
+  color: #9a9080;
+}
+
+.first-reader-note-input:focus {
+  border-color: #b94a3b;
+  box-shadow: 0 0 0 3px rgba(185, 74, 59, 0.12);
+}
+
+/* 输入框下方的「存入」按钮 */
+.first-reader-note-save {
+  margin-top: 7px;
+  padding: 4px 12px;
+  border: none;
+  border-radius: 7px;
+  background-color: #b94a3b;
+  color: #fffdf8;
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.first-reader-note-save:hover {
+  background-color: #a63f31;
+}

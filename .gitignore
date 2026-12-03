@@ -1,0 +1,17 @@
+# 密钥：绝不提交
+server-keys.json
+web/server-keys.json
+.env
+.env.*
+
+# 部署包与构建产物（历史上曾把密钥裹在 zip 里带进仓库，务必排除）
+*.zip
+# 例外：插件安装包需要对外分发，且已确认不含任何密钥
+!downloads/NoteNest-extension-v0.1.0.zip
+_tmp/
+dist/
+node_modules/
+
+# 系统文件
+.DS_Store
+Thumbs.db
