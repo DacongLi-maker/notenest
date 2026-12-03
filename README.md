@@ -4,9 +4,10 @@
 
 知乎黑客松 S3 参赛作品 ·「AI × 知识与探索」赛道
 
-**在线体验**：<https://www.zhihu.com/project/detail/120998>
+**在线体验**：<https://www.zhihu.com/project/detail/120998>（打开即用，无需安装）
+**插件下载**：<https://github.com/DacongLi-maker/notenest/releases/download/v0.1.0/NoteNest-extension-v0.1.0.zip>（54 KB，Chrome 加载已解压的扩展程序即可）
 
-网页工作台无需安装即可完整体验；Chrome 插件安装包见 [`downloads/`](downloads/)。
+网页工作台是主体，装不装插件都能完整体验；插件用于在知乎原生页面划选采集。
 
 ---
 
