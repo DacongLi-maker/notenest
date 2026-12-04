@@ -162,6 +162,10 @@ async function requestDeskReply(group, history, text) {
   ];
 
   history.forEach(function (message) {
+    // 错误提示不是真实对话，不发给模型
+    if (message.status === 'error') {
+      return;
+    }
     messages.push({
       role: message.role === 'user' ? 'user' : 'assistant',
       content: message.text
@@ -170,7 +174,9 @@ async function requestDeskReply(group, history, text) {
 
   messages.push({ role: 'user', content: text });
 
-  return postDeepSeek(messages, 800, 30000);
+  // 第 4 个参数 plainText = true：这是纯文本对话，不能要求 JSON
+  // 否则会带上 response_format: json_object，而 prompt 里没有 "json" 字样，DeepSeek 直接返回 400
+  return postDeepSeek(messages, 800, 30000, true);
 }
 
 async function sendDeskMessage() {
