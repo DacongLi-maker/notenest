@@ -1381,6 +1381,23 @@ async function repairUndecided(force) {
   for (let i = 0; i < pending.length; i += 1) {
     const item = pending[i];
 
+    // 先用本地规则兜一次：新版规则已经不会再返回 undecided，
+    // 所以这一步就能把老碎片救回来，不必等 AI。
+    const local = classifyByRules(item.text, item.note || '');
+    if (local.kind && local.kind !== 'undecided') {
+      const alive = fragments.filter(function (fragment) {
+        return fragment.id === item.id;
+      })[0];
+
+      if (alive && !alive.kindFixed) {
+        alive.kind = local.kind;
+        alive.confidence = local.confidence;
+        commit(true);
+      }
+      continue;
+    }
+
+    // 本地也没辙时才问 AI
     try {
       const result = await classifyWithRetry(item.text, item.note || '');
 
@@ -1398,7 +1415,7 @@ async function repairUndecided(force) {
         commit(true);
       }
     } catch (error) {
-      // 单条失败不影响后面的；下次打开页面还会再试
+      // AI 失败也没关系，本地那一步已经兜住了
     }
   }
 
