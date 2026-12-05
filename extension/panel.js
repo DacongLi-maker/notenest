@@ -733,9 +733,8 @@ syncButton.addEventListener('click', async function () {
     const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
     const tab = tabs && tabs[0];
 
-    // 不是工作台页就提示先打开
-    if (!tab || !isWorkspaceUrl(tab.url)) {
-      syncStatus.textContent = '请先在浏览器里打开工作台网页，再点同步';
+    if (!tab || !tab.id) {
+      syncStatus.textContent = '找不到当前标签页，请刷新页面后重试';
       return;
     }
 
@@ -756,14 +755,30 @@ syncButton.addEventListener('click', async function () {
       fragments: fragments
     };
 
-    // 注入脚本：用 func 形式，数据通过 args 传入，不拼字符串
-    await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      func: function (data) {
-        window.postMessage({ type: 'first-reader-sync', data: data }, '*');
-      },
-      args: [payload]
-    });
+    // 先判断当前页是不是工作台。
+    // 正常情况 tab.url 可读；若浏览器未返回 url（权限未生效），
+    // 退回「直接试注入」的路径，注入失败再提示，避免误判成「没打开工作台」。
+    const url = tab.url || tab.pendingUrl || '';
+
+    if (url && !isWorkspaceUrl(url)) {
+      syncStatus.textContent = '当前页不是工作台，请先打开工作台网页再点同步';
+      return;
+    }
+
+    try {
+      // 注入脚本：用 func 形式，数据通过 args 传入，不拼字符串
+      await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        func: function (data) {
+          window.postMessage({ type: 'first-reader-sync', data: data }, '*');
+        },
+        args: [payload]
+      });
+    } catch (injectError) {
+      // 注入被拒，通常就是当前页不是工作台（或没权限）
+      syncStatus.textContent = '当前页不是工作台，请先打开工作台网页再点同步';
+      return;
+    }
 
     syncStatus.textContent = '已发送！切回工作台网页看看';
   } catch (error) {

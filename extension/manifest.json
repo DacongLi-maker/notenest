@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "NoteNest 朝念夕拾",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "在知乎页面上选中文字，随手拾进「灵感暗格」，攒成一篇敢发出来的回答。",
   "icons": {
     "16": "icon16.png",
@@ -9,8 +9,15 @@
     "48": "icon48.png",
     "128": "icon128.png"
   },
-  "permissions": ["storage", "activeTab", "scripting"],
-  "host_permissions": ["https://api.deepseek.com/*"],
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://api.deepseek.com/*",
+    "https://*.aiworks.site/*"
+  ],
   "background": {
     "service_worker": "background.js"
   },
@@ -30,8 +37,13 @@
         "https://www.zhihu.com/*",
         "https://zhuanlan.zhihu.com/*"
       ],
-      "js": ["engine.js", "content.js"],
-      "css": ["content.css"],
+      "js": [
+        "engine.js",
+        "content.js"
+      ],
+      "css": [
+        "content.css"
+      ],
       "run_at": "document_idle"
     }
   ]
