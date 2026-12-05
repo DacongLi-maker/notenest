@@ -13,70 +13,6 @@ const deskInputEl = document.getElementById('deskInput');
 const deskSendEl = document.getElementById('deskSend');
 const deskGoCreateEl = document.getElementById('deskGoCreate');
 
-// 展开 / 收起创作对话
-const deskExpandEl = document.getElementById('deskExpand');
-const fragmentsViewEl = document.getElementById('fragmentsView');
-const DESK_EXPAND_KEY = 'notenest.desk.expanded';
-
-function setDeskExpanded(expanded) {
-  if (!fragmentsViewEl || !deskExpandEl) {
-    return;
-  }
-
-  fragmentsViewEl.classList.toggle('is-desk-expanded', expanded);
-  deskExpandEl.setAttribute('aria-pressed', expanded ? 'true' : 'false');
-  deskExpandEl.title = expanded ? '收起，回到素材列表' : '展开创作对话，占满右侧';
-  deskExpandEl.setAttribute('aria-label', deskExpandEl.title);
-
-  try {
-    sessionStorage.setItem(DESK_EXPAND_KEY, expanded ? '1' : '0');
-  } catch (error) {
-    // 隐私模式写不进去，不影响功能
-  }
-
-  // 空态提示的措辞依赖「是否展开」，所以切换后要重绘一次
-  if (typeof renderDeskChat === 'function') {
-    renderDeskChat();
-  }
-
-  // 展开后把视线带到对话框
-  if (expanded && deskBodyEl) {
-    requestAnimationFrame(function () {
-      deskBodyEl.scrollTop = deskBodyEl.scrollHeight;
-    });
-  }
-
-  if (deskInputEl && expanded) {
-    deskInputEl.focus();
-  }
-}
-
-if (deskExpandEl) {
-  deskExpandEl.addEventListener('click', function () {
-    const nowExpanded = !(fragmentsViewEl && fragmentsViewEl.classList.contains('is-desk-expanded'));
-    setDeskExpanded(nowExpanded);
-  });
-}
-
-// 记住上次的展开状态；按 Esc 也能收起
-try {
-  if (sessionStorage.getItem(DESK_EXPAND_KEY) === '1') {
-    setDeskExpanded(true);
-  }
-} catch (error) {
-  /* 忽略 */
-}
-
-document.addEventListener('keydown', function (event) {
-  if (event.key !== 'Escape') {
-    return;
-  }
-  if (fragmentsViewEl && fragmentsViewEl.classList.contains('is-desk-expanded') &&
-      !document.body.classList.contains('is-modal-open')) {
-    setDeskExpanded(false);
-  }
-});
-
 function renderDeskChat() {
   if (!deskBodyEl) {
     return;
@@ -88,22 +24,21 @@ function renderDeskChat() {
     const emptyEl = document.createElement('div');
     emptyEl.className = 'desk-empty';
 
-    const avatarEl = document.createElement('img');
-    avatarEl.className = 'desk-avatar';
-    avatarEl.src = 'assets/kanshan-scholar.png';
-    avatarEl.alt = '刘看山';
-    emptyEl.appendChild(avatarEl);
+    // 展开态下左栏已隐藏，提示语要跟着变
+    var activeNow = document.getElementById('fragmentsView') &&
+      document.getElementById('fragmentsView').classList.contains('is-desk-active');
 
-    const bubbleEl = document.createElement('p');
-    bubbleEl.className = 'desk-bubble';
-    // 展开态下左栏已隐藏，不能再说「点左边」
-    var expandedNow = document.getElementById('fragmentsView') &&
-      document.getElementById('fragmentsView').classList.contains('is-desk-expanded');
-    bubbleEl.textContent = expandedNow
-      ? '先收起对话（点右上角箭头），在左边盒子上点「给点创作建议」，我们再从那一盒素材聊起。'
-      : '点左边任意盒子上方的「给点创作建议」，我们从那一盒素材聊起。';
-    emptyEl.appendChild(bubbleEl);
+    // 一只有点大只的看山，捧着一本书站在那里等你开口
+    var coach = createKanshanCoach({
+      large: true,
+      figure: 'reading',
+      motion: 'float',
+      className: 'ks-coach--welcome',
+      text: '跟我聊聊创作吧' +
+        '<br /><span class="ks-coach-sub">在左边任意盒子上点「给点创作建议」，我们就从那一盒素材聊起</span>'
+    });
 
+    emptyEl.appendChild(coach);
     deskBodyEl.appendChild(emptyEl);
     return;
   }
@@ -115,7 +50,7 @@ function renderDeskChat() {
     if (message.role !== 'user') {
       const avatarEl = document.createElement('img');
       avatarEl.className = 'desk-avatar';
-      avatarEl.src = 'assets/kanshan-scholar.png';
+      avatarEl.src = 'assets/kanshan-guide.png';
       avatarEl.alt = '刘看山';
       rowEl.appendChild(avatarEl);
     }
@@ -134,7 +69,7 @@ function renderDeskChat() {
 
     const avatarEl = document.createElement('img');
     avatarEl.className = 'desk-avatar';
-    avatarEl.src = 'assets/kanshan-scholar.png';
+    avatarEl.src = 'assets/kanshan-guide.png';
     avatarEl.alt = '刘看山';
     rowEl.appendChild(avatarEl);
 
@@ -149,8 +84,47 @@ function renderDeskChat() {
   deskBodyEl.scrollTop = deskBodyEl.scrollHeight;
 }
 
-// 统一控制「去创作」按钮：只要选中了有素材的盒子就显示。
-// 不等建议生成 —— 用户攒了料就该随时能开写。
+// 对话占据右栏：只把上方的便利贴让出来，左侧灵感盒子完全不动。
+// 触发方式不是箭头按钮，而是用户点了「给点创作建议」——那一步本来就该进对话。
+const deskBackEl = document.getElementById('deskBack');
+const fragmentsViewEl = document.getElementById('fragmentsView');
+
+function setDeskActive(active) {
+  if (!fragmentsViewEl) {
+    return;
+  }
+
+  fragmentsViewEl.classList.toggle('is-desk-active', active);
+
+  if (deskBackEl) {
+    deskBackEl.hidden = !active;
+  }
+
+  if (typeof renderDeskChat === 'function') {
+    renderDeskChat();
+  }
+
+  if (active) {
+    requestAnimationFrame(function () {
+      if (deskBodyEl) {
+        deskBodyEl.scrollTop = deskBodyEl.scrollHeight;
+      }
+    });
+  }
+}
+
+if (deskBackEl) {
+  deskBackEl.addEventListener('click', function () {
+    setDeskActive(false);
+  });
+}
+
+// 供 app.js 的「给点创作建议」调用
+window.enterDeskMode = function () {
+  setDeskActive(true);
+};
+
+// 「去创作」按钮：选中了有素材的盒子就显示，不等建议生成
 function syncGoCreateButton() {
   if (!deskGoCreateEl) {
     return;

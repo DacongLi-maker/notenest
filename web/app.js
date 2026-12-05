@@ -1031,6 +1031,125 @@ function showToast(text, duration) {
   }, typeof duration === 'number' ? duration : 3200);
 }
 
+// ============================================================
+// 看山提示：把原来 11px 的小灰字换成「秋装立绘 + 漫画气泡」
+// ============================================================
+// 为什么这么做：提示是产品在跟用户说话，说话就该有个说话的人。
+// figure 用哪张图、看山站在左还是右、气泡要不要指向某个按钮，都由参数决定。
+const KANSHAN_FIGURE_GUIDE = 'assets/kanshan-guide.png';
+const KANSHAN_FIGURE_READING = 'assets/kanshan-reading.png';
+
+// options:
+//   text      气泡里的话（可含 <strong>）
+//   figure    'guide'（手持羽毛笔站立）| 'reading'（捧书而坐）
+//   mirror    true = 用镜像版本，让看山朝另一侧
+//   motion    'breathe' | 'sway' | 'tiptoe' | 'float' | 'peek' | 'lean'
+//   tint      'clay' | 'moss' | 'mist' | 'wheat' | 'plum'（衣着色相，可选）
+//   flip      true = 看山在右，气泡在左
+//   large     true = 大号，用于空态迎接
+//   className 额外的类名
+// 立绘：两套真实秋装，不伪造配色
+//   guide   站姿：金丝眼镜 + 红领结 + 米色马甲 + 手举羽毛笔
+//   reading 坐姿：红围巾 + 米色针织衫 + 捧着书
+// 差异靠「换衣服 + 换朝向 + 换动作」组合，而不是调色
+// 立绘：两套真实秋装 × 全身/半身 × 正/镜像，共 8 种取景。
+// 不伪造配色，靠「换衣服 + 换取景 + 换朝向」做出差异。
+// 官方素材里只有两套穿衣服的立绘：
+//   guide   站姿：金丝圆框眼镜 + 红领结 + 米色马甲 + 手举羽毛笔 + 一摞书和墨水瓶
+//   reading 坐姿：红围巾 + 米色针织衫 + 捧着书 + 一摞书
+// 衣着差异就靠这两套交替；动作差异靠六套不同的身体+头部动画。
+const KANSHAN_FILES = {
+  // 站姿 + 红领结 + 米色马甲 + 手举羽毛笔（官方原版）
+  guide:   { base: 'assets/kanshan-guide.png',   mirror: 'assets/kanshan-guide-r.png' },
+  // 坐姿 + 红围巾 + 米色针织衫 + 捧着书（官方原版）
+  reading: { base: 'assets/kanshan-reading.png', mirror: 'assets/kanshan-reading-r.png' },
+  // 站姿 + 驼色呢大衣 + 墨绿针织围巾 + 皮邮差包，抬爪指路
+  coat:    { base: 'assets/kanshan-coat.png',    mirror: 'assets/kanshan-coat-r.png' },
+  // 站姿 + 芥末黄贝雷帽 + 酒红灯芯绒外套 + 奶油色麻花毛衣，一手抱书
+  beret:   { base: 'assets/kanshan-beret.png',   mirror: 'assets/kanshan-beret-r.png' }
+};
+
+function pickFigureFile(figure, options) {
+  const opts = options || {};
+  if (opts.file) return opts.file;
+  const set = KANSHAN_FILES[figure] || KANSHAN_FILES.guide;
+  return opts.mirror ? (set.mirror || set.base) : set.base;
+}
+
+function createKanshanFigure(options) {
+  const opts = options || {};
+  const figure = KANSHAN_FILES[opts.figure] ? opts.figure : 'guide';
+  const file = pickFigureFile(figure, opts);
+
+  const wrap = document.createElement('div');
+  wrap.className = 'ks-fig ks-fig--' + figure +
+    (opts.crop === 'bust' ? ' ks-fig--bust' : '') +
+    (opts.motion ? ' ks-fig--' + opts.motion : ' ks-fig--breathe');
+
+  const body = document.createElement('img');
+  body.className = 'ks-fig-body';
+  body.src = file;
+  body.alt = '';
+  body.loading = 'lazy';
+  body.decoding = 'async';
+  wrap.appendChild(body);
+
+  // 头部层：与底图同源，靠 clip-path 只留上半段，独立做点头/歪头
+  const head = document.createElement('img');
+  head.className = 'ks-fig-head';
+  head.src = file;
+  head.alt = '';
+  head.setAttribute('aria-hidden', 'true');
+  head.loading = 'lazy';
+  head.decoding = 'async';
+  wrap.appendChild(head);
+
+
+  return wrap;
+}
+
+function createKanshanCoach(options) {
+  const opts = options || {};
+
+  const wrap = document.createElement('div');
+  wrap.className = 'ks-coach' +
+    (opts.flip ? ' ks-coach--flip' : '') +
+    (opts.large ? ' ks-coach--large' : '') +
+    (opts.className ? ' ' + opts.className : '');
+
+  const fig = createKanshanFigure(opts);
+  fig.classList.add('ks-coach-figure');
+
+  const bubble = document.createElement('div');
+  bubble.className = 'ks-coach-bubble';
+
+  const p = document.createElement('p');
+  p.innerHTML = opts.text || '';
+  bubble.appendChild(p);
+
+  if (opts.flip) {
+    wrap.appendChild(bubble);
+    wrap.appendChild(fig);
+  } else {
+    wrap.appendChild(fig);
+    wrap.appendChild(bubble);
+  }
+
+  return wrap;
+}
+
+// 把某个容器的内容换成一条看山提示；容器不存在就跳过
+function renderKanshanHint(container, options) {
+  if (!container) {
+    return null;
+  }
+  container.innerHTML = '';
+  const coach = createKanshanCoach(options);
+  container.appendChild(coach);
+  container.hidden = false;
+  return coach;
+}
+
 function describeSource(fragment) {
   const label = fragment.source === 'zhihu-reader'
     ? '逛知乎'
@@ -1296,7 +1415,7 @@ function buildMissingHint(questionCount, experienceCount, opinionCount) {
   return '';
 }
 
-function createTopicHead(group) {
+function createTopicHead(group, index) {
   const headerEl = document.createElement('div');
   headerEl.className = 'topic-header';
 
@@ -1401,15 +1520,42 @@ function createTopicHead(group) {
     headerEl.appendChild(readyEl);
   }
 
-  // 每个盒子都有一个入口：基于这一盒素材聊创作
+  // 只在第一个盒子上站一只看山：多只重复反而吵
+  if (!index) {
+    const coachRow = document.createElement('div');
+    coachRow.className = 'topic-coach-row ks-coach-point ks-coach-point--right';
+
+    coachRow.appendChild(createKanshanCoach({
+      text: '想理理思路，点<strong>「给点创作建议」</strong>，我陪你聊；<br />料够了就直接点<strong>「去创作」</strong>开写',
+      figure: 'coat',
+      motion: 'tiptoe'
+    }));
+
+    // 从看山脚边牵一条虚线，指向下面的两个按钮
+    var arrowWrap = document.createElement('div');
+    arrowWrap.className = 'ks-coach-arrow';
+    arrowWrap.innerHTML =
+      '<svg viewBox="0 0 34 20" aria-hidden="true">' +
+      '<path d="M2 1c3 8 12 13 22 15" />' +
+      '<polygon points="30,18 22,15.5 26,11" />' +
+      '</svg>';
+    coachRow.appendChild(arrowWrap);
+
+    headerEl.appendChild(coachRow);
+  }
+
   const adviceRow = document.createElement('div');
   adviceRow.className = 'topic-advice-row';
 
   const adviceButton = document.createElement('button');
   adviceButton.type = 'button';
-  adviceButton.className = 'topic-advice-button';
+  adviceButton.className = 'topic-advice-button ks-target-pulse';
   adviceButton.textContent = '给点创作建议';
   adviceButton.addEventListener('click', function () {
+    // 点建议就进对话：便利贴让位，左栏不动
+    if (typeof window.enterDeskMode === 'function') {
+      window.enterDeskMode();
+    }
     requestDeskAdvice(group);
   });
   adviceRow.appendChild(adviceButton);
@@ -1632,6 +1778,17 @@ function createTopicInspire(group, items) {
 
   const rowEl = document.createElement('div');
   rowEl.className = 'topic-inspire-row';
+
+  // 这一行前面站一只看山，指着「找一找」：素材不够时他负责带路。
+  // 只在整页第一只出现 —— 每个盒子都站一只反而吵。
+  if (!(state && state.open) && !document.querySelector('.ks-coach--seek')) {
+    wrapEl.appendChild(createKanshanCoach({
+      text: '这一盒还差点料？<strong>点右边「找一找」</strong>，我去知乎帮你捞几条',
+      figure: 'beret',
+      motion: 'peek',
+      className: 'ks-coach--seek'
+    }));
+  }
 
   const btnEl = document.createElement('button');
   btnEl.type = 'button';
@@ -2126,7 +2283,7 @@ function render(list) {
     const groupEl = document.createElement('section');
     groupEl.className = 'topic-group';
 
-    groupEl.appendChild(createTopicHead(group));
+    groupEl.appendChild(createTopicHead(group, groups.indexOf(group)));
 
     // 一个柜子：柜体里 2×2 四格，格与格之间是细木隔板
     const cabinetEl = document.createElement('div');
@@ -2406,7 +2563,7 @@ function renderChat() {
 
     const heroEl = document.createElement('img');
     heroEl.className = 'chat-hero';
-    heroEl.src = 'assets/kanshan-scholar.png';
+    heroEl.src = 'assets/kanshan-reading.png';
     heroEl.alt = '刘看山';
     wrapEl.appendChild(heroEl);
 
@@ -3737,10 +3894,39 @@ function setMarketTitle(text, showBack) {
 }
 
 // 推荐时显示两行小字：依据方向 + 演示版说明；热榜回退/搜索结果时都隐藏
+// 素材来源说明：原来是 11px 的小灰字，现在换成看山举着笔跟你说
 function setMarketNotes(basis, showDemo) {
-  zhihuMarketNote.textContent = basis || '';
+  zhihuMarketNote.innerHTML = '';
   zhihuMarketNote.hidden = !basis;
-  zhihuMarketDemoNote.hidden = !showDemo;
+
+  if (basis) {
+    // 把「根据XX在知乎的关注方向挑的：A · B」拆成一句人话
+    var topicPart = '';
+    var sep = basis.indexOf('：');
+    if (sep !== -1) {
+      topicPart = basis.slice(sep + 1).trim();
+    }
+
+    var owner = marketOwnerWord();
+    var line = topicPart
+      ? '我照着你关注的 <strong>' + topicPart + '</strong> 挑的，看看有没有能用的'
+      : basis;
+
+    if (owner === '作者') {
+      line = topicPart
+        ? '先拿我自己的收藏给你垫个底：<strong>' + topicPart + '</strong>。登录之后换成你自己的'
+        : basis;
+    }
+
+    zhihuMarketNote.appendChild(createKanshanCoach({
+      text: line,
+      figure: 'guide',
+      motion: 'breathe'
+    }));
+  }
+
+  // demo 说明已经并进看山气泡，这行旧小字不再单独显示
+  zhihuMarketDemoNote.hidden = true;
 }
 
 // 点「← 返回推荐」：用缓存恢复，不重复请求

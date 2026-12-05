@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>notenest</title>
-  <link rel="stylesheet" href="app.css?v=20261201t" />
+  <link rel="stylesheet" href="app.css?v=20261206b" />
 </head>
 <body>
   <div class="app">
@@ -97,7 +97,7 @@
             <h3 class="zhihu-section-title" id="zhihuFeedTitle">📚 为你挑的素材</h3>
             <button type="button" class="zhihu-back" id="zhihuBackButton" hidden>← 返回推荐</button>
           </div>
-          <p class="zhihu-note" id="zhihuMarketNote" hidden></p>
+          <div class="zhihu-note" id="zhihuMarketNote" hidden></div>
           <p class="zhihu-note" id="zhihuMarketDemoNote" hidden>当前为演示版，基于作者的兴趣；正式版将根据你自己的知乎数据为你挑选</p>
           <div class="zhihu-feed zhihu-col-body" id="zhihuMarketList"></div>
         </section>
@@ -105,6 +105,14 @@
         <aside class="zhihu-col zhihu-col-hot">
           <div class="zhihu-col-head">
             <h3 class="zhihu-section-title">🔥 今天大家在聊</h3>
+          </div>
+          <!-- 看山指着热榜：这里是没有方向时的兜底素材 -->
+          <div class="ks-coach ks-coach--flip ks-coach--hot" id="hotCoach">
+            <div class="ks-coach-figure ks-fig ks-fig--beret ks-fig--sway">
+              <img class="ks-fig-body" src="assets/kanshan-beret-r.png" alt="" loading="lazy" decoding="async" />
+              <img class="ks-fig-head" src="assets/kanshan-beret-r.png" alt="" aria-hidden="true" loading="lazy" decoding="async" />
+            </div>
+            <div class="ks-coach-bubble"><p>没想好写什么？<strong>从热榜里挑一条</strong>，看到有感觉的句子就划一下</p></div>
           </div>
           <div class="zhihu-feed zhihu-col-body" id="zhihuHotList"></div>
         </aside>
@@ -161,10 +169,8 @@
           <section class="ai-desk" id="aiDesk" aria-label="创作对话">
             <header class="ai-desk-head">
               <span class="ai-desk-title">创作对话</span>
-              <button type="button" class="ai-desk-expand" id="deskExpand" title="展开创作对话，占满右侧" aria-label="展开创作对话" aria-pressed="false">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M6 15l6-6 6 6" />
-                </svg>
+              <button type="button" class="ai-desk-back" id="deskBack" hidden title="收起对话，回到录入">
+                收起
               </button>
             </header>
 
@@ -224,6 +230,17 @@
               在这里写下你的草稿
             </h3>
 
+            <!-- 看山指着下面这张纸：不用一次写完，想到哪写到哪 -->
+            <div class="ks-coach ks-coach--draft">
+              <div class="ks-coach-figure ks-fig ks-fig--reading ks-fig--peek">
+                <img class="ks-fig-body" src="assets/kanshan-reading-r.png" alt="" loading="lazy" decoding="async" />
+                <img class="ks-fig-head" src="assets/kanshan-reading-r.png" alt="" aria-hidden="true" loading="lazy" decoding="async" />
+              </div>
+              <div class="ks-coach-bubble">
+                <p>就在下面这张纸上写，<strong>想到哪写到哪</strong>，不用一次写完。<br />写完我帮你看一遍</p>
+              </div>
+            </div>
+
             <!-- 恢复提示：有存过的草稿时出现，3 秒后淡出 -->
             <p class="draft-restore-tip" id="draftRestoreTip" hidden>✓ 上次的草稿已为你恢复</p>
 
@@ -233,13 +250,7 @@
               placeholder="把上面攒的料，顺手写成一段话吧——想到哪写到哪，不用一次写完整……"
             ></textarea>
 
-            <!-- 空纸时坐在纸角的小书童 -->
-            <img
-              class="draft-scholar"
-              src="assets/kanshan-scholar-quill.png"
-              alt=""
-              aria-hidden="true"
-            />
+            <!-- 上方的引导看山已经承担了这个角色，纸角不再重复放一只 -->
 
             <div class="draft-actions">
               <button type="button" class="draft-clear-button" id="draftClearButton" hidden>清空草稿</button>
@@ -251,8 +262,19 @@
           <section class="recommend">
             <h3 class="recommend-title">发到哪里</h3>
 
+            <!-- 看山指着匹配按钮：写完别停，找到该发的地方才算闭环 -->
+            <div class="ks-coach ks-coach--recommend">
+              <div class="ks-coach-figure ks-fig ks-fig--guide ks-fig--lean">
+                <img class="ks-fig-body" src="assets/kanshan-guide-r.png" alt="" loading="lazy" decoding="async" />
+                <img class="ks-fig-head" src="assets/kanshan-guide-r.png" alt="" aria-hidden="true" loading="lazy" decoding="async" />
+              </div>
+              <div class="ks-coach-bubble">
+                <p>写完了别放着——<strong>点下面这个按钮</strong>，我帮你找该发在哪个问题下</p>
+              </div>
+            </div>
+
             <div class="recommend-row">
-              <button type="button" class="recommend-action" id="recommendButton">完成创作了？帮你匹配真实问题</button>
+              <button type="button" class="recommend-action ks-target-pulse" id="recommendButton">完成创作了？帮你匹配真实问题</button>
             </div>
 
             <p class="recommend-status" id="recommendStatus"></p>
@@ -403,8 +425,8 @@
   </div>
 
   <!-- 带版本号，避免浏览器用上旧缓存（之前确实遇到过旧 JS 仍读已删除节点的问题） -->
-  <script src="app.js?v=20261201t"></script>
-  <script src="desk.js?v=20261201t"></script>
-  <script src="oauth-client.js?v=20261205"></script>
+  <script src="app.js?v=20261206b"></script>
+  <script src="desk.js?v=20261206b"></script>
+  <script src="oauth-client.js?v=20261206b"></script>
 </body>
 </html>

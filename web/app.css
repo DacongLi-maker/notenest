@@ -7020,11 +7020,13 @@ body.is-modal-open {
 
 
 /* 集市：作者收藏说明小字 */
+/* 这里是看山气泡的容器，不再放纯文字，所以不设字号颜色 */
 .zhihu-note {
-  margin: 0 0 10px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--ink-faint);
+  margin: 0 0 12px;
+}
+
+.zhihu-note:empty {
+  display: none;
 }
 
 /* ===== 知乎账号连接（OAuth）===== */
@@ -7335,39 +7337,31 @@ body.is-modal-open {
 
 /* ===== 创作对话展开态 ===== */
 /* 展开后：便利贴与录入区收起，对话独占右栏，只保留对话本身 */
-.fragments-view.is-desk-expanded .compose,
-.fragments-view.is-desk-expanded .fragments-left {
+.fragments-view.is-desk-active .compose {
   display: none;
 }
 
-.fragments-view.is-desk-expanded .fragments-columns {
-  grid-template-columns: 1fr;
-  padding-left: 40px;
-  padding-right: 40px;
+/* 激活态不改栅格：左栏保持原宽度，只让右栏的便利贴让位 */
+
+.fragments-view.is-desk-active .fragments-right {
+  /* 保持原列宽，不铺满整页 */
 }
 
-.fragments-view.is-desk-expanded .fragments-right {
-  position: static;
-  width: 100%;
-  max-width: none;
-  margin: 0;
-}
-
-.fragments-view.is-desk-expanded .ai-desk {
+.fragments-view.is-desk-active .ai-desk {
   min-height: calc(100vh - 190px);
 }
 
-.fragments-view.is-desk-expanded .ai-desk-body {
+.fragments-view.is-desk-active .ai-desk-body {
   flex: 1 1 auto;
 }
 
 /* 窄屏下展开：直接铺满 */
 @media (max-width: 900px) {
-  .fragments-view.is-desk-expanded .fragments-columns {
+  .fragments-view.is-desk-active .fragments-columns {
     display: block;
   }
 
-  .fragments-view.is-desk-expanded .ai-desk {
+  .fragments-view.is-desk-active .ai-desk {
     min-height: calc(100vh - 140px);
   }
 }
@@ -7376,53 +7370,53 @@ body.is-modal-open {
 /* ===== 展开态下的对话排版 =====
    空间变大后，头像放大以强化「有个读者陪在旁边」的感觉，
    气泡也放宽，避免长段落被挤成窄条 */
-.fragments-view.is-desk-expanded .desk-avatar {
+.fragments-view.is-desk-active .desk-avatar {
   flex: 0 0 68px;
   width: 68px;
   height: 68px;
 }
 
-.fragments-view.is-desk-expanded .desk-row {
+.fragments-view.is-desk-active .desk-row {
   gap: 14px;
   padding: 6px 4px;
 }
 
-.fragments-view.is-desk-expanded .desk-bubble {
+.fragments-view.is-desk-active .desk-bubble {
   max-width: min(86%, 900px);
   padding: 15px 20px;
   font-size: 14.5px;
   line-height: 1.9;
 }
 
-.fragments-view.is-desk-expanded .desk-empty .desk-bubble {
+.fragments-view.is-desk-active .desk-empty .desk-bubble {
   max-width: min(80%, 760px);
   font-size: 14.5px;
   line-height: 1.9;
 }
 
-.fragments-view.is-desk-expanded .ai-desk-head {
+.fragments-view.is-desk-active .ai-desk-head {
   padding: 16px 22px;
   font-size: 13.5px;
 }
 
-.fragments-view.is-desk-expanded .desk-input-row {
+.fragments-view.is-desk-active .desk-input-row {
   padding: 14px 20px;
 }
 
-.fragments-view.is-desk-expanded .desk-input {
+.fragments-view.is-desk-active .desk-input {
   padding: 11px 14px;
   font-size: 14px;
 }
 
 
 /* 展开态：空对话时把提示垂直居中，避免整屏一大片空白 */
-.fragments-view.is-desk-expanded .ai-desk-body:has(.desk-empty) {
+.fragments-view.is-desk-active .ai-desk-body:has(.desk-empty) {
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.fragments-view.is-desk-expanded .desk-empty {
+.fragments-view.is-desk-active .desk-empty {
   flex-direction: column;
   align-items: center;
   text-align: center;
@@ -7431,17 +7425,800 @@ body.is-modal-open {
   padding: 0 24px;
 }
 
-.fragments-view.is-desk-expanded .desk-empty .desk-avatar {
+.fragments-view.is-desk-active .desk-empty .desk-avatar {
   width: 88px;
   height: 88px;
   flex: 0 0 88px;
 }
 
-.fragments-view.is-desk-expanded .desk-empty .desk-bubble {
+.fragments-view.is-desk-active .desk-empty .desk-bubble {
   max-width: 100%;
   margin: 0;
   border-radius: 12px;
   background: transparent;
   border: none;
   text-align: center;
+}
+
+/* ============================================================
+   看山提示：秋装立绘 + 漫画气泡 + 轻跳动画
+   用来替换原来那些 11px 的小灰字，让提示有人味
+   ============================================================ */
+
+.ks-coach {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  margin: 10px 0 12px;
+}
+
+/* 立绘：落地弹一下，再轻轻晃，像站在那里说话 */
+.ks-coach-figure {
+  flex: 0 0 auto;
+  width: 72px;
+  height: auto;
+  aspect-ratio: auto;
+  transform-origin: 50% 94%;
+  animation: ks-hop 3.4s cubic-bezier(0.34, 1.36, 0.64, 1) infinite;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* 同一页多只看山错开相位，避免整齐划一像机器人 */
+.ks-coach:nth-of-type(2n) .ks-coach-figure {
+  animation-delay: -1.1s;
+}
+
+.ks-coach:nth-of-type(3n) .ks-coach-figure {
+  animation-delay: -2.2s;
+}
+
+@keyframes ks-hop {
+  0%, 62%, 100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  68% {
+    transform: translateY(-7px) rotate(-1.2deg);
+  }
+  74% {
+    transform: translateY(0) rotate(0.8deg);
+  }
+  80% {
+    transform: translateY(-3px) rotate(0deg);
+  }
+  86% {
+    transform: translateY(0) rotate(0deg);
+  }
+}
+
+/* 漫画气泡：米白纸、墨线描边、右下角收成尖角指向看山 */
+.ks-coach-bubble {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 10px 14px;
+  border: 1.5px solid rgba(58, 50, 40, 0.42);
+  border-radius: 14px 14px 14px 5px;
+  background: #fffdf7;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.7;
+  box-shadow: 2px 3px 0 rgba(58, 50, 40, 0.07);
+}
+
+.ks-coach-bubble p {
+  margin: 0;
+}
+
+/* 气泡尾巴：小三角，指向左侧的看山 */
+.ks-coach-bubble::after {
+  content: '';
+  position: absolute;
+  left: -6px;
+  bottom: 12px;
+  width: 11px;
+  height: 11px;
+  border-left: 1.5px solid rgba(58, 50, 40, 0.42);
+  border-bottom: 1.5px solid rgba(58, 50, 40, 0.42);
+  background: #fffdf7;
+  transform: rotate(45deg);
+}
+
+/* 变体：看山在右，气泡在左（尾巴朝右） */
+.ks-coach--flip {
+  flex-direction: row-reverse;
+}
+
+.ks-coach--flip .ks-coach-bubble {
+  border-radius: 14px 14px 5px 14px;
+}
+
+.ks-coach--flip .ks-coach-bubble::after {
+  left: auto;
+  right: -6px;
+  border-left: none;
+  border-bottom: 1.5px solid rgba(58, 50, 40, 0.42);
+  border-right: 1.5px solid rgba(58, 50, 40, 0.42);
+}
+
+/* 强调：气泡里有一句更醒目的话 */
+.ks-coach-bubble strong {
+  color: var(--cinnabar);
+  font-weight: 600;
+}
+
+/* 大号：用于创作对话的欢迎态 */
+.ks-coach--large {
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+}
+
+.ks-coach--large .ks-coach-figure {
+  width: 132px;
+}
+
+.ks-coach--large .ks-coach-bubble {
+  max-width: 360px;
+  padding: 14px 20px;
+  border-radius: 18px;
+  font-size: 14.5px;
+  line-height: 1.8;
+  text-align: center;
+}
+
+.ks-coach--large .ks-coach-bubble::after {
+  left: 50%;
+  bottom: auto;
+  top: -6px;
+  margin-left: -5px;
+  border-left: 1.5px solid rgba(58, 50, 40, 0.42);
+  border-bottom: none;
+  border-top: 1.5px solid rgba(58, 50, 40, 0.42);
+  transform: rotate(45deg);
+}
+
+/* 指向箭头：从看山手里牵一条虚线到目标按钮，带流动感 */
+.ks-pointer {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--cinnabar);
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.ks-pointer-arc {
+  width: 44px;
+  height: 18px;
+  overflow: visible;
+}
+
+.ks-pointer-arc path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-dasharray: 5 4;
+  animation: ks-flow 1.4s linear infinite;
+}
+
+@keyframes ks-flow {
+  to {
+    stroke-dashoffset: -18;
+  }
+}
+
+/* 目标元素轻微呼吸，和箭头呼应：告诉眼睛「就是这里」 */
+.ks-target-pulse {
+  animation: ks-pulse 2.6s ease-in-out infinite;
+}
+
+@keyframes ks-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(185, 74, 59, 0);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(185, 74, 59, 0.12);
+  }
+}
+
+/* 暗色主题下：气泡换成深底浅字，看山降一点亮度避免刺眼 */
+.theme-cool .ks-coach-bubble {
+  background: rgba(24, 18, 13, 0.92);
+  border-color: rgba(201, 162, 74, 0.34);
+  color: #e8dcc5;
+}
+
+.theme-cool .ks-coach-bubble::after {
+  background: rgba(24, 18, 13, 0.92);
+  border-color: rgba(201, 162, 74, 0.34);
+}
+
+.theme-cool .ks-coach-figure {
+  opacity: 0.92;
+}
+
+/* 窄屏：看山缩小，气泡跟着收 */
+@media (max-width: 720px) {
+  .ks-coach-figure {
+    width: 44px;
+  }
+
+  .ks-coach-bubble {
+    font-size: 12.5px;
+    padding: 9px 12px;
+  }
+
+  .ks-coach--large .ks-coach-figure {
+    width: 104px;
+  }
+}
+
+/* 尊重系统的「减少动态效果」偏好 */
+@media (prefers-reduced-motion: reduce) {
+  .ks-coach-figure,
+  .ks-pointer-arc path,
+  .ks-target-pulse {
+    animation: none;
+  }
+}
+
+/* 盒子上方的看山引导行：压在按钮上方，不抢戏 */
+.topic-coach-row {
+  margin: 10px 0 4px;
+  padding-bottom: 14px;
+}
+
+.topic-coach-row .ks-coach {
+  margin: 0;
+}
+
+.topic-coach-row .ks-coach-figure {
+  width: 84px;
+  flex: 0 0 84px;
+}
+
+.topic-coach-row .ks-coach-bubble {
+  padding: 8px 12px;
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+/* 热榜上方的看山：压紧一点，别把热榜挤下去 */
+.ks-coach--hot {
+  margin: 6px 0 8px;
+  padding-right: 4px;
+}
+
+.ks-coach--hot .ks-coach-figure {
+  width: 58px;
+}
+
+.ks-coach--hot .ks-coach-bubble {
+  padding: 7px 11px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* 气泡里的换行在窄屏会挤，收成一行 */
+@media (max-width: 900px) {
+  .topic-coach-row .ks-coach-bubble br {
+    display: none;
+  }
+}
+
+/* 创作对话的欢迎态：大只看山 + 主副两行 */
+.ks-coach--welcome .ks-coach-bubble {
+  max-width: 320px;
+}
+
+.ks-coach--welcome .ks-coach-bubble p {
+  font-family: var(--serif);
+  font-size: 16px;
+  letter-spacing: 0.04em;
+}
+
+.ks-coach-sub {
+  display: inline-block;
+  margin-top: 6px;
+  font-family: inherit;
+  font-size: 12.5px;
+  letter-spacing: 0;
+  color: var(--ink-faint);
+  line-height: 1.7;
+}
+
+/* 展开态下欢迎语可以更大更舒展 */
+.fragments-view.is-desk-active .ks-coach--welcome .ks-coach-figure {
+  width: 168px;
+}
+
+.fragments-view.is-desk-active .ks-coach--welcome .ks-coach-bubble {
+  max-width: 380px;
+}
+
+.fragments-view.is-desk-active .ks-coach--welcome .ks-coach-bubble p {
+  font-size: 18px;
+}
+
+.fragments-view.is-desk-active .ks-coach-sub {
+  font-size: 13px;
+}
+
+/* 草稿区与匹配区的看山：贴着目标，不喧宾夺主 */
+.ks-coach--draft {
+  margin: 6px 0 10px;
+}
+
+.ks-coach--draft .ks-coach-figure {
+  width: 96px;
+  flex: 0 0 96px;
+}
+
+.ks-coach--draft .ks-coach-bubble {
+  padding: 11px 15px;
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+
+.ks-coach--recommend {
+  margin: 8px 0 10px;
+}
+
+.ks-coach--recommend .ks-coach-figure {
+  width: 96px;
+  flex: 0 0 96px;
+}
+
+.ks-coach--recommend .ks-coach-bubble {
+  padding: 11px 15px;
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+
+@media (max-width: 900px) {
+  .ks-coach--draft .ks-coach-bubble br,
+  .ks-coach--recommend .ks-coach-bubble br {
+    display: none;
+  }
+}
+
+
+/* 兜底：任何尺寸的看山都保持等比，不被压扁 */
+.ks-coach-figure {
+  height: auto !important;
+  object-fit: contain;
+}
+
+/* ===== 看山指向箭头：从看山下方牵一条虚线到目标按钮 ===== */
+.ks-coach-point {
+  position: relative;
+  padding-bottom: 18px;
+}
+
+.ks-coach-arrow {
+  position: absolute;
+  left: 18px;
+  bottom: -2px;
+  width: 34px;
+  height: 20px;
+  overflow: visible;
+  pointer-events: none;
+  color: var(--cinnabar);
+}
+
+.ks-coach-arrow path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-dasharray: 4 4;
+  animation: ks-flow 1.3s linear infinite;
+}
+
+.ks-coach-arrow polygon {
+  fill: currentColor;
+}
+
+/* 箭头从看山右脚边出发，向右下斜指「去创作」按钮 */
+.ks-coach-point .ks-coach-arrow {
+  left: 66px;
+  bottom: -10px;
+  width: 50px;
+  height: 24px;
+}
+
+/* 草稿自检的空态：让气泡也变成漫画样式，和暗格里的看山统一 */
+.chat-opening-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 16px;
+}
+
+.chat-opening-state .chat-hero {
+  width: 190px;
+  max-width: 68%;
+  height: auto;
+  animation: ks-hop 3.8s cubic-bezier(0.34, 1.36, 0.64, 1) infinite;
+  transform-origin: 50% 94%;
+}
+
+.chat-opening-bubble {
+  position: relative;
+  max-width: 340px;
+  padding: 13px 18px;
+  border: 1.5px solid rgba(58, 50, 40, 0.42);
+  border-radius: 16px;
+  background: #fffdf7;
+  box-shadow: 2px 3px 0 rgba(58, 50, 40, 0.07);
+  text-align: center;
+}
+
+/* 气泡上方的小三角，指向看山 */
+.chat-opening-bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -7px;
+  margin-left: -6px;
+  width: 12px;
+  height: 12px;
+  border-left: 1.5px solid rgba(58, 50, 40, 0.42);
+  border-top: 1.5px solid rgba(58, 50, 40, 0.42);
+  background: #fffdf7;
+  transform: rotate(45deg);
+}
+
+.chat-opening-bubble .chat-text {
+  font-family: var(--serif);
+  font-size: 14.5px;
+  line-height: 1.8;
+  letter-spacing: 0.02em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-opening-state .chat-hero {
+    animation: none;
+  }
+}
+
+/* 盒子头部的气泡不能拉满整行，否则像横幅不像对话 */
+.topic-coach-row .ks-coach-bubble {
+  flex: 0 1 auto;
+  max-width: 420px;
+}
+
+/* 箭头加大加粗，让人一眼看到它指着下面的按钮 */
+.topic-coach-row .ks-coach-arrow {
+  color: var(--cinnabar);
+  opacity: 0.9;
+}
+
+.topic-coach-row .ks-coach-arrow path {
+  stroke-width: 2.2;
+  stroke-dasharray: 5 4;
+}
+
+/* 草稿区与匹配区的气泡限宽：气泡太宽会像横幅，不像对话 */
+.ks-coach--draft .ks-coach-bubble,
+.ks-coach--recommend .ks-coach-bubble {
+  flex: 0 1 auto;
+  max-width: 460px;
+}
+
+/* 匹配区整体收窄一点，和右侧内容对齐更自然 */
+.ks-coach--recommend {
+  max-width: 640px;
+}
+
+/* 看山脚下留一点呼吸空间，否则脚和书堆正好切在容器底边，看着像被裁 */
+.ks-coach--draft,
+.ks-coach--recommend {
+  padding-bottom: 6px;
+}
+
+.topic-coach-row .ks-coach {
+  padding-bottom: 4px;
+}
+
+.ks-coach--hot {
+  padding-bottom: 4px;
+}
+
+/* ============================================================
+   看山立绘：分层动画 + 衣着色相
+   思路：整张图套一层容器做「身体」（呼吸/摇摆/踮脚），
+        再叠一张只露出头部的同图做「头部」（点头/歪头/探看）。
+        两层各自动、互不干扰，同一张素材就能出多种姿态。
+   ============================================================ */
+
+.ks-fig {
+  position: relative;
+  display: block;
+  flex: 0 0 auto;
+  line-height: 0;
+  transform-origin: 50% 100%;
+  will-change: transform;
+}
+
+.ks-fig-body,
+.ks-fig-head {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* 头部层：与底图完全重合，只保留上半段 */
+.ks-fig-head {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+
+/* ---------- 身体动作（容器层）---------- */
+
+/* 呼吸：胸腔起伏，幅度极小才有活气 */
+@keyframes ks-breathe {
+  0%, 100% { transform: scale(1, 1); }
+  50%      { transform: scale(1.012, 0.994); }
+}
+
+/* 摇摆：以脚为轴左右轻晃，像站着随意换重心 */
+@keyframes ks-sway {
+  0%, 100% { transform: rotate(-1.1deg) translateY(0); }
+  50%      { transform: rotate(1.1deg) translateY(-1px); }
+}
+
+/* 踮脚：脚跟微抬再落下，带一点向上的弹性 */
+@keyframes ks-tiptoe {
+  0%, 72%, 100% { transform: translateY(0) scaleY(1); }
+  80%           { transform: translateY(-3px) scaleY(1.014); }
+  88%           { transform: translateY(0) scaleY(0.996); }
+}
+
+/* 浮动：整体缓慢上下，像被托着 */
+@keyframes ks-float {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-4px); }
+}
+
+/* 侧倾：以脚为轴微微歪身，像在听你说话 */
+@keyframes ks-lean {
+  0%, 100% { transform: rotate(-0.6deg); }
+  50%      { transform: rotate(2.2deg); }
+}
+
+/* ---------- 头部动作（头层）---------- */
+
+/* 点头：脖子处为轴，小幅前点 */
+@keyframes ks-nod {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  45%      { transform: rotate(1.8deg) translateY(1.2px); }
+}
+
+/* 歪头：固定偏向一侧，偶尔回一点 */
+@keyframes ks-tilt {
+  0%, 100% { transform: rotate(-2.4deg); }
+  50%      { transform: rotate(-0.8deg); }
+}
+
+/* 轻摇：左右小幅摆，像在否定或沉吟 */
+@keyframes ks-headshake {
+  0%, 100% { transform: rotate(-1.4deg); }
+  50%      { transform: rotate(1.4deg); }
+}
+
+/* 探头：头往上抬一点再落回，像在看你写什么 */
+@keyframes ks-peek {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  40%      { transform: rotate(-1.2deg) translateY(-2px); }
+  70%      { transform: rotate(0.6deg) translateY(0.5px); }
+}
+
+/* ---------- 六套组合：每个位置一套，动作互不重复 ---------- */
+
+/* ① 集市·为你挑的素材：呼吸 + 点头 */
+.ks-fig--breathe { animation: ks-breathe 4.2s ease-in-out infinite; }
+.ks-fig--breathe .ks-fig-head { animation: ks-nod 3.8s ease-in-out infinite; }
+
+/* ② 集市·今天大家在聊：摇摆 + 轻摇头 */
+.ks-fig--sway { animation: ks-sway 4.8s ease-in-out infinite; }
+.ks-fig--sway .ks-fig-head { animation: ks-headshake 3.4s ease-in-out infinite; }
+
+/* ③ 盒子头：踮脚 + 歪头 */
+.ks-fig--tiptoe { animation: ks-tiptoe 5.2s cubic-bezier(0.34, 1.4, 0.64, 1) infinite; }
+.ks-fig--tiptoe .ks-fig-head { animation: ks-tilt 4.4s ease-in-out infinite; }
+
+/* ④ 创作对话欢迎：浮动 + 点头（大图，节奏更慢） */
+.ks-fig--float { animation: ks-float 5.6s ease-in-out infinite; }
+.ks-fig--float .ks-fig-head { animation: ks-nod 4.6s ease-in-out infinite; }
+
+/* ⑤ 草稿区：呼吸 + 探头 */
+.ks-fig--peek { animation: ks-breathe 3.9s ease-in-out infinite; }
+.ks-fig--peek .ks-fig-head { animation: ks-peek 4.1s ease-in-out infinite; }
+
+/* ⑥ 匹配区：侧倾 + 点头 */
+.ks-fig--lean { animation: ks-lean 5.4s ease-in-out infinite; }
+.ks-fig--lean .ks-fig-head { animation: ks-nod 3.6s ease-in-out infinite; }
+
+/* 头部裁剪高度：两种素材的脖子位置不同 */
+.ks-fig--guide .ks-fig-head {
+  clip-path: inset(0 0 58% 0);
+  transform-origin: 50% 42%;
+}
+
+.ks-fig--reading .ks-fig-head {
+  clip-path: inset(0 0 52% 0);
+  transform-origin: 50% 48%;
+}
+
+/* ---------- 衣着色相：同一形象，不同秋装色调 ---------- */
+
+
+/* 尊重「减少动态效果」偏好 */
+@media (prefers-reduced-motion: reduce) {
+  .ks-fig,
+  .ks-fig .ks-fig-head {
+    animation: none !important;
+  }
+}
+
+/* ---------- 补充两种头部动作 ---------- */
+
+/* 侧望：头微微转一侧再回来，像在打量你写的东西 */
+@keyframes ks-lookside {
+  0%, 100% { transform: rotate(0deg) translateX(0); }
+  38%      { transform: rotate(1.2deg) translateX(1.6px); }
+  68%      { transform: rotate(-0.6deg) translateX(-0.8px); }
+}
+
+/* 倾听：头略前倾再抬，像在等你开口 */
+@keyframes ks-listen {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  46%      { transform: rotate(-1deg) translateY(1.8px); }
+  74%      { transform: rotate(0.5deg) translateY(-0.4px); }
+}
+
+/* 六处头部动作互不重复 */
+.ks-fig--breathe .ks-fig-head { animation: ks-nod 3.8s ease-in-out infinite; }
+.ks-fig--sway .ks-fig-head { animation: ks-headshake 3.4s ease-in-out infinite; }
+.ks-fig--tiptoe .ks-fig-head { animation: ks-tilt 4.4s ease-in-out infinite; }
+.ks-fig--float .ks-fig-head { animation: ks-listen 4.6s ease-in-out infinite; }
+.ks-fig--peek .ks-fig-head { animation: ks-peek 4.1s ease-in-out infinite; }
+.ks-fig--lean .ks-fig-head { animation: ks-lookside 3.9s ease-in-out infinite; }
+
+/* 第五处需要一个独立的身体动作，避免和第一处的「呼吸」重复 */
+@keyframes ks-settle {
+  0%, 100% { transform: translateY(0) scaleY(1) rotate(0deg); }
+  35%      { transform: translateY(2px) scaleY(0.992) rotate(-0.4deg); }
+  70%      { transform: translateY(-1px) scaleY(1.004) rotate(0.3deg); }
+}
+
+.ks-fig--peek { animation: ks-settle 4.6s ease-in-out infinite; }
+.ks-fig--peek .ks-fig-head { animation: ks-peek 4.1s ease-in-out infinite; }
+
+/* ============================================================
+   半身特写要「更大」，而不是和全身同宽 ——
+   同宽会显得像矮一截的小人。半身按肖像处理，尺寸放大一档。
+   ============================================================ */
+.ks-fig--bust {
+  /* 半身图的宽高比更扁，统一按宽度放大，视觉上才像同一个人的特写 */
+  min-width: 104px;
+}
+
+.topic-coach-row .ks-fig--bust {
+  min-width: 128px;
+}
+
+.ks-coach--draft .ks-fig--bust {
+  min-width: 128px;
+}
+
+.ks-coach--recommend .ks-fig--bust {
+  min-width: 118px;
+}
+
+/* ============================================================
+   统一放大：原来的尺寸太小，动作和衣着差异在缩略图里看不出来。
+   目标：每只都能看清脸上的眼镜/围巾，动作也能被感知。
+   ============================================================ */
+.ks-coach-figure {
+  width: 88px !important;
+  min-width: 88px !important;
+}
+
+.ks-coach--hot .ks-coach-figure {
+  width: 76px !important;
+  min-width: 76px !important;
+}
+
+.topic-coach-row .ks-coach-figure {
+  width: 108px !important;
+  min-width: 108px !important;
+}
+
+.ks-coach--welcome .ks-coach-figure,
+.ks-coach--large .ks-coach-figure {
+  width: 168px !important;
+  min-width: 168px !important;
+}
+
+.ks-coach--draft .ks-coach-figure {
+  width: 116px !important;
+  min-width: 116px !important;
+}
+
+.ks-coach--recommend .ks-coach-figure {
+  width: 112px !important;
+  min-width: 112px !important;
+}
+
+/* 半身特写再大一档，才像肖像而不是小矮人 */
+.ks-fig--bust {
+  width: 132px !important;
+  min-width: 132px !important;
+}
+
+.topic-coach-row .ks-fig--bust,
+.ks-coach--draft .ks-fig--bust {
+  width: 148px !important;
+  min-width: 148px !important;
+}
+
+.ks-coach--recommend .ks-fig--bust {
+  width: 136px !important;
+  min-width: 136px !important;
+}
+
+@media (max-width: 720px) {
+  .ks-coach-figure { width: 68px !important; min-width: 68px !important; }
+  .ks-fig--bust { width: 96px !important; min-width: 96px !important; }
+  .ks-coach--welcome .ks-coach-figure,
+  .ks-coach--large .ks-coach-figure { width: 128px !important; min-width: 128px !important; }
+}
+
+/* ============================================================
+   动作优先级：.ks-fig--xxx 必须盖过 .ks-coach-figure 上的旧 ks-hop
+   用双类选择器提高特指度，避免被单类规则反超
+   ============================================================ */
+.ks-coach-figure.ks-fig {
+  animation: none;
+}
+
+.ks-coach-figure.ks-fig.ks-fig--breathe { animation: ks-breathe 4.2s ease-in-out infinite; }
+.ks-coach-figure.ks-fig.ks-fig--sway    { animation: ks-sway 4.8s ease-in-out infinite; }
+.ks-coach-figure.ks-fig.ks-fig--tiptoe  { animation: ks-tiptoe 5.2s cubic-bezier(0.34,1.4,0.64,1) infinite; }
+.ks-coach-figure.ks-fig.ks-fig--float   { animation: ks-float 5.6s ease-in-out infinite; }
+.ks-coach-figure.ks-fig.ks-fig--peek    { animation: ks-settle 4.6s ease-in-out infinite; }
+.ks-coach-figure.ks-fig.ks-fig--lean    { animation: ks-lean 5.4s ease-in-out infinite; }
+
+.ks-coach-figure.ks-fig.ks-fig--breathe .ks-fig-head { animation: ks-nod 3.8s ease-in-out infinite; }
+.ks-coach-figure.ks-fig.ks-fig--sway    .ks-fig-head { animation: ks-headshake 3.4s ease-in-out infinite; }
+.ks-coach-figure.ks-fig.ks-fig--tiptoe  .ks-fig-head { animation: ks-tilt 4.4s ease-in-out infinite; }
+.ks-coach-figure.ks-fig.ks-fig--float   .ks-fig-head { animation: ks-listen 4.6s ease-in-out infinite; }
+.ks-coach-figure.ks-fig.ks-fig--peek    .ks-fig-head { animation: ks-peek 4.1s ease-in-out infinite; }
+.ks-coach-figure.ks-fig.ks-fig--lean    .ks-fig-head { animation: ks-lookside 3.9s ease-in-out infinite; }
+
+/* 对话已展开时，盒子头那条「点建议」的引导就多余了 —— 收起 */
+.fragments-view.is-desk-active .topic-coach-row {
+  display: none;
+}
+
+/* 引导看山占的垂直空间压缩一点，别把柜子挤太远 */
+.topic-coach-row .ks-coach-bubble {
+  max-width: 380px;
+}
+
+.topic-coach-row .ks-coach {
+  align-items: center;
 }
