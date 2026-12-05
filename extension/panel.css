@@ -197,14 +197,17 @@ body {
   overflow: hidden;
 }
 
-/* 卡片里的附注：左侧浅色竖线 + 稍深的文字 + ✎ 图标 */
+/* 卡片里的附注：这是用户自己写的话，比原文更重要 ——
+   字号不小于原文、墨色更深、左侧朱砂竖线 */
 .fragment-note {
   margin: 8px 0 0;
-  padding-left: 8px;
-  border-left: 3px solid #dce7f5;
-  font-size: 13px;
-  line-height: 1.6;
-  color: #555555;
+  padding: 3px 9px;
+  border-left: 3px solid #b94a3b;
+  background: rgba(185, 74, 59, 0.06);
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.7;
+  color: #3a3228;
 }
 
 /* 卡片底部的来源行：浅灰 12px */
@@ -1065,8 +1068,8 @@ body {
   border-left-color: #d4c4a8 !important;
   color: #3a3228 !important;
 }
-.fragment-text { color: #3a3228 !important; }
-.fragment-note { color: #6b6153 !important; }
+.fragment-text { color: #6b6153 !important; }
+.fragment-note { color: #3a3228 !important; }
 .fragment-source { color: #9a9080 !important; }
 
 /* 建议框 */

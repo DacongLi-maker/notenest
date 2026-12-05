@@ -2456,14 +2456,25 @@ body {
   animation: note-drop 0.45s cubic-bezier(0.22, 0.9, 0.28, 1);
 }
 
-/* 纸条上的字：稍微手写感的宋体 */
+/* 纸条上的原文：这是「引来的一句」，视觉上退一层——
+   略小、偏灰、左侧加引号，和用户自己写的附注拉开层次 */
 .paper-note .fragment-text {
   margin: 0;
   font-family: var(--serif);
   font-size: 12.5px;
-  line-height: 1.75;
+  line-height: 1.7;
   letter-spacing: 0.01em;
-  color: var(--ink);
+  color: var(--ink-soft);
+}
+
+.paper-note .fragment-text::before {
+  content: '「';
+  opacity: 0.45;
+}
+
+.paper-note .fragment-text::after {
+  content: '」';
+  opacity: 0.45;
 }
 
 /* 柜子已标明类别，纸条上不再重复挂类别徽章 */
@@ -2471,14 +2482,17 @@ body {
   display: none;
 }
 
+/* 附注是用户自己写的话，代表他的判断，比原文更重要：
+   字号不小于原文、颜色更深、并且不再被截断 */
 .paper-note .fragment-note {
-  margin-top: 6px;
-  padding: 2px 6px;
-  border-left: 2px solid rgba(107, 74, 43, 0.35);
-  background: rgba(107, 74, 43, 0.08);
-  font-size: 11px;
-  line-height: 1.6;
-  color: rgba(42, 32, 24, 0.72);
+  margin-top: 7px;
+  padding: 3px 8px;
+  border-left: 2px solid rgba(107, 74, 43, 0.5);
+  background: rgba(107, 74, 43, 0.1);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.7;
+  color: rgba(42, 32, 24, 0.92);
 }
 
 .paper-note .fragment-source {
@@ -3667,9 +3681,9 @@ body {
 }
 
 .paper-note .fragment-note {
-  border-left: 2px solid var(--line);
-  background: #f6efe2;
-  color: var(--ink-soft);
+  border-left: 2px solid var(--cinnabar);
+  background: #f8f0e2;
+  color: var(--ink);
 }
 
 .fragment-delete {
@@ -5920,9 +5934,23 @@ body {
   font-size: 11.5px;
 }
 
+/* 纸条上的层次：原文是「引来的一句」，附注才是「我自己的话」。
+   附注比原文更大更实，才符合它们各自的分量。 */
 .paper-note .fragment-text {
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--ink-soft);
+}
+
+.paper-note .fragment-note {
+  margin-top: 8px;
+  padding: 4px 9px;
+  border-left: 3px solid var(--cinnabar);
+  background: rgba(185, 74, 59, 0.06);
   font-size: 15.5px;
-  line-height: 1.8;
+  font-weight: 500;
+  line-height: 1.75;
+  color: var(--ink);
 }
 
 .fragment-kind {
@@ -6159,19 +6187,32 @@ body {
 .cell-modal-text {
   margin: 0;
   font-family: var(--serif);
-  font-size: 15.5px;
-  line-height: 1.85;
-  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--ink-soft);
   white-space: pre-wrap;
 }
 
+.cell-modal-text::before {
+  content: '「';
+  opacity: 0.45;
+}
+
+.cell-modal-text::after {
+  content: '」';
+  opacity: 0.45;
+}
+
 .cell-modal-extra {
-  margin: 8px 0 0;
-  padding-left: 10px;
-  border-left: 2px solid var(--line);
-  font-size: 13px;
-  line-height: 1.7;
-  color: var(--ink-soft);
+  margin: 10px 0 0;
+  padding: 5px 10px;
+  border-left: 3px solid var(--cinnabar);
+  background: rgba(185, 74, 59, 0.06);
+  font-size: 15.5px;
+  font-weight: 500;
+  line-height: 1.8;
+  color: var(--ink);
+  white-space: pre-wrap;
 }
 
 .cell-modal-source {
