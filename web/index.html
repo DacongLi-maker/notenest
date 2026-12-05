@@ -50,7 +50,13 @@
       <!-- 顶部：标题 + 碎片总数 -->
       <header class="panel-header">
         <h1 class="panel-title">notenest</h1>
-        <span class="panel-count" id="count">共 0 条</span>
+        <div class="panel-header-right">
+          <button type="button" class="zhihu-auth" id="zhihuAuthButton" title="用知乎账号登录，让素材来自你自己的收藏">
+            <span class="zhihu-auth-dot" id="zhihuAuthDot"></span>
+            <span id="zhihuAuthText">连接知乎</span>
+          </button>
+          <span class="panel-count" id="count">共 0 条</span>
+        </div>
       </header>
 
     <!-- ===== 逛知乎页：默认首屏 ===== -->
@@ -384,5 +390,6 @@
   <!-- 带版本号，避免浏览器用上旧缓存（之前确实遇到过旧 JS 仍读已删除节点的问题） -->
   <script src="app.js?v=20261201t"></script>
   <script src="desk.js?v=20261201t"></script>
+  <script src="oauth-client.js?v=20261205"></script>
 </body>
 </html>

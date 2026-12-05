@@ -6910,3 +6910,78 @@ body.is-modal-open {
   line-height: 1.5;
   color: var(--ink-faint);
 }
+
+/* ===== 知乎账号连接（OAuth）===== */
+.panel-header-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.zhihu-auth {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  opacity: 0.62;
+  cursor: pointer;
+  transition: opacity 0.18s ease, border-color 0.18s ease;
+}
+
+.zhihu-auth:hover {
+  opacity: 0.95;
+}
+
+.zhihu-auth:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.zhihu-auth-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.45;
+}
+
+.zhihu-auth-dot[data-state="on"] {
+  opacity: 1;
+  background: #4c9a6a;
+  box-shadow: 0 0 0 3px rgba(76, 154, 106, 0.18);
+}
+
+.zhihu-auth-banner {
+  position: fixed;
+  left: 50%;
+  bottom: 34px;
+  transform: translateX(-50%);
+  max-width: min(78vw, 520px);
+  padding: 10px 18px;
+  border-radius: 10px;
+  background: rgba(38, 32, 24, 0.94);
+  color: #f6efe0;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+  z-index: 9999;
+  opacity: 1;
+  transition: opacity 0.4s ease, transform 0.4s ease;
+  pointer-events: none;
+}
+
+.zhihu-auth-banner.is-error {
+  background: rgba(150, 52, 42, 0.96);
+}
+
+.zhihu-auth-banner.is-out {
+  opacity: 0;
+  transform: translateX(-50%) translateY(8px);
+}

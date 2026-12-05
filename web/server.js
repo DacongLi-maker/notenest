@@ -4,6 +4,7 @@ const http = require('http');
 const https = require('https');
 const fs = require('fs');
 const path = require('path');
+const oauth = require('./oauth');
 
 const PORT = process.env.PORT || 9000;
 const ROOT = __dirname;
@@ -60,6 +61,12 @@ try {
   const saved = JSON.parse(fs.readFileSync(path.join(ROOT, 'server-keys.json'), 'utf8'));
   keys.deepseekKey = cleanKey(saved.deepseekKey);
   keys.zhihuKey = cleanKey(saved.zhihuKey);
+
+  // OAuth 配置：本地从 server-keys.json 读，部署时优先用平台环境变量
+  const savedOAuth = saved.oauth || {};
+  if (!process.env.ZHIHU_OAUTH_APP_ID) process.env.ZHIHU_OAUTH_APP_ID = cleanKey(savedOAuth.appId);
+  if (!process.env.ZHIHU_OAUTH_APP_KEY) process.env.ZHIHU_OAUTH_APP_KEY = cleanKey(savedOAuth.appKey);
+  if (!process.env.ZHIHU_OAUTH_REDIRECT_URI) process.env.ZHIHU_OAUTH_REDIRECT_URI = cleanKey(savedOAuth.redirectUri);
 } catch (e) {
   console.warn('[notenest] server-keys.json not found');
 }
@@ -97,6 +104,15 @@ function json(res, status, body) {
   res.end(text);
 }
 
+function redirect(res, location) {
+  res.writeHead(302, {
+    Location: location,
+    'Cache-Control': 'no-store',
+    'Referrer-Policy': 'no-referrer'
+  });
+  res.end();
+}
+
 function readBody(req, done) {
   const parts = [];
   let size = 0;
@@ -123,7 +139,7 @@ function readBody(req, done) {
   });
 }
 
-function proxy(route, reqUrl, body, res) {
+function proxy(route, reqUrl, body, res, visitorToken) {
   const incoming = new URL(reqUrl, 'http://local');
   const target = new URL(route.target);
   target.search = incoming.search;
@@ -135,6 +151,13 @@ function proxy(route, reqUrl, body, res) {
   } else {
     headers.Authorization = 'Bearer ' + keys.zhihuKey;
     headers['X-Request-Timestamp'] = String(Math.floor(Date.now() / 1000));
+
+    // 访客已授权：在同一请求上补 X-OAuth-Token，
+    // /api/v1/user/* 返回的就是这位访客自己的公开数据，而不是密钥所属账号的。
+    // 只有用户数据类接口才带；内容搜索、热榜仍用调用方身份。
+    if (visitorToken && route.target.indexOf('/api/v1/user/') !== -1) {
+      headers['X-OAuth-Token'] = visitorToken;
+    }
   }
 
   const lib = target.protocol === 'https:' ? https : http;
@@ -165,7 +188,8 @@ function proxy(route, reqUrl, body, res) {
 function serveFile(pathname, res) {
   let file = '';
   if (pathname === '/') file = path.join(ROOT, 'index.html');
-  else if (pathname === '/index.html' || pathname === '/app.js' || pathname === '/app.css' || pathname === '/desk.js') file = path.join(ROOT, pathname.slice(1));
+  else if (pathname === '/index.html' || pathname === '/app.js' || pathname === '/app.css' ||
+           pathname === '/desk.js' || pathname === '/oauth-client.js') file = path.join(ROOT, pathname.slice(1));
   else if (pathname.indexOf('/assets/') === 0) {
     file = path.normalize(path.join(ROOT, pathname));
     if (file.indexOf(path.join(ROOT, 'assets') + path.sep) !== 0) {
@@ -199,6 +223,37 @@ const server = http.createServer(function (req, res) {
   // 不做通配放行，避免任意第三方站点从访客浏览器消耗额度。
 
   const pathname = new URL(req.url, 'http://local').pathname;
+
+  // ===== 知乎 OAuth（不计入访客体验额度，也不走 API 路由表）=====
+  if (pathname === '/api/oauth/status' && req.method === 'GET') {
+    json(res, 200, Object.assign({ ok: true }, oauth.status(req, res)));
+    return;
+  }
+
+  if (pathname === '/api/oauth/start' && req.method === 'GET') {
+    try {
+      redirect(res, oauth.start(req, res));
+    } catch (error) {
+      redirect(res, '/?oauth=error&reason=' + encodeURIComponent(error.message));
+    }
+    return;
+  }
+
+  if (pathname === '/auth/callback' && req.method === 'GET') {
+    oauth.callback(req, res, new URL(req.url, 'http://local').searchParams, keys.zhihuKey)
+      .then(function () { redirect(res, '/?oauth=ok'); })
+      .catch(function (error) {
+        redirect(res, '/?oauth=error&reason=' + encodeURIComponent(error.message));
+      });
+    return;
+  }
+
+  if (pathname === '/api/oauth/logout' && req.method === 'POST') {
+    oauth.logout(req, res);
+    json(res, 200, { ok: true });
+    return;
+  }
+
   const route = ROUTES[pathname];
 
   if (req.method === 'OPTIONS' && pathname.indexOf('/api/') === 0) {
@@ -226,12 +281,12 @@ const server = http.createServer(function (req, res) {
   if (route.method === 'POST') {
     readBody(req, function (bad, body) {
       if (bad) json(res, 413, { error: 'too_large', message: '请求体过大' });
-      else proxy(route, req.url, body, res);
+      else proxy(route, req.url, body, res, oauth.tokenOf(req));
     });
     return;
   }
 
-  proxy(route, req.url, null, res);
+  proxy(route, req.url, null, res, oauth.tokenOf(req));
 });
 
 server.listen(PORT, '0.0.0.0', function () {

@@ -3628,6 +3628,15 @@ async function showMarketHotFallback() {
   }
 }
 
+// ===== 知乎 OAuth 状态（由 oauth-client.js 写入）=====
+// 未连接时：素材来自作者的关注方向（演示版兜底）
+// 已连接时：素材来自访客自己的公开收藏与创作，文案随之切换
+window.NN_OAUTH = window.NN_OAUTH || { authorized: false, name: null };
+
+function marketOwnerWord() {
+  return (window.NN_OAUTH && window.NN_OAUTH.authorized) ? '你' : '作者';
+}
+
 async function loadZhihuMarket() {
   if (!getZhihuKey() && !useBackendZhihu()) {
     setZhihuFeedStatus('请先在设置里填入知乎 Access Secret', 'error');
@@ -3635,8 +3644,8 @@ async function loadZhihuMarket() {
   }
 
   setMarketTitle('📚 为你挑的素材', false);
-  setMarketNotes('正在根据作者的关注方向挑素材…', false);
-  renderNotice(zhihuMarketList, '正在根据作者的关注方向挑素材…');
+  setMarketNotes('正在根据' + marketOwnerWord() + '的关注方向挑素材…', false);
+  renderNotice(zhihuMarketList, '正在根据' + marketOwnerWord() + '的关注方向挑素材…');
   setZhihuFeedStatus('', '');
 
   // 1) 读两类信号，只取标题（仅在内存里用于归纳）
@@ -3657,7 +3666,7 @@ async function loadZhihuMarket() {
   }
 
   // 3) 让 DeepSeek 归纳兴趣方向
-  setZhihuFeedStatus('正在归纳作者的关注方向…', '');
+  setZhihuFeedStatus('正在归纳' + marketOwnerWord() + '的关注方向…', '');
 
   const topics = await extractInterestTopics(titles.slice(0, 20));
 
