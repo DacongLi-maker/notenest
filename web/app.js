@@ -3580,7 +3580,7 @@ function renderMarketList(items, topics) {
 
   setMarketTitle('📚 为你挑的素材', false);
   setMarketNotes(
-    '根据作者在知乎的关注方向挑的：' + topics.join(' · '),
+    '根据' + marketOwnerWord() + '在知乎的关注方向挑的：' + topics.join(' · '),
     true
   );
   zhihuMarketList.innerHTML = '';
@@ -4945,5 +4945,32 @@ updateAIStatus();
 
 // 灵感集市是默认首屏：左栏读推荐，右栏始终显示热榜
 switchView('zhihu');
-loadZhihuMarket();
+
+// 素材来源的措辞取决于「是否已登录知乎」：登录了说「你」，没登录说「作者」。
+// oauth-client.js 要先去服务端问一次状态，所以这里等它的 authready 再拉素材，
+// 避免先用「作者」的口径渲染一遍再改口。
+var marketStarted = false;
+
+function startMarket() {
+  if (marketStarted) {
+    return;
+  }
+  marketStarted = true;
+  loadZhihuMarket();
+}
+
+// 供授权完成后强制重拉（绕过上面的「只跑一次」保护）
+window.reloadZhihuMarket = function () {
+  marketStarted = true;
+  loadZhihuMarket();
+};
+
+if (window.NN_OAUTH_READY) {
+  startMarket();
+} else {
+  window.addEventListener('notenest:authready', startMarket, { once: true });
+  // 兜底：状态接口异常时不能让左栏一直空着
+  setTimeout(startMarket, 1500);
+}
+
 loadZhihuHotList();

@@ -197,10 +197,19 @@
     if (outcome) {
       if (outcome.result === 'ok') {
         showBanner('已用知乎账号登录', 'ok');
-        if (typeof window.loadZhihuMarket === 'function') window.loadZhihuMarket();
+        // 授权后素材要按「你」重新取一次，绕过「只跑一次」保护。
+        // 必须先跑这里再发 authready，否则两个入口会各拉一次。
+        if (typeof window.reloadZhihuMarket === 'function') {
+          window.reloadZhihuMarket();
+        }
       } else {
         showBanner('登录失败：' + (outcome.reason || '未知原因'), 'error');
       }
     }
+
+    // 通知 app.js：授权状态已确定，可以按正确的口径拉素材了。
+    // 若上面已经重拉过，startMarket 里的保护会跳过，不会重复请求。
+    window.NN_OAUTH_READY = true;
+    window.dispatchEvent(new Event('notenest:authready'));
   })();
 })();
