@@ -29,6 +29,10 @@ const CONFIDENCE_STEP = 0.3;
 
 const ALLOWED_KINDS = ['question', 'experience', 'fact', 'opinion', 'undecided'];
 
+// AI 必须在这四类里选一个，不允许「未定」。
+// 「未定」只保留给「请求失败」这一种情况，不再作为 AI 的合法答案。
+const AI_KINDS = ['question', 'experience', 'fact', 'opinion'];
+
 const KIND_LABELS = {
   question: '❓ 问题',
   experience: '📖 经历',
@@ -452,7 +456,9 @@ function assembleSkeleton(list) {
 }
 
 // ===== DeepSeek 调用（网页里直接请求，不需要后台 worker）=====
-const AI_TIMEOUT_MS = 8000;
+// 云函数闲时会被回收，第一次请求要等冷启动。
+// 8 秒不够用，会导致碎片卡在「待归档」，所以放宽到 15 秒（与创作建议一致）。
+const AI_TIMEOUT_MS = 15000;
 const SPLIT_TIMEOUT_MS = 20000;
 const SUGGEST_TIMEOUT_MS = 15000;
 const DRAFT_TIMEOUT_MS = 20000;
@@ -539,15 +545,26 @@ function buildClassifyPrompt(text, note) {
     '用户附注：',
     note || '（无）',
     '',
-    '可选类别（只能选一个）：',
+    '可选类别（必须四选一，没有「都不属于」这个选项）：',
     'question：问题，表达疑惑、不确定、想追问。例：「世青赛重要吗」',
     'experience：经历，说话人自己的亲身经验、第一人称见闻。例：「我待过的县医院一周只开三天」',
     'fact：事实，客观事实、数据、别人做过的事、历史事件，可以用来当论据，但不是说话人亲身经历。例：「方博得过世乒赛全满贯」',
     'opinion：观点，表达判断、立场、评价。例：「世青赛有说服力」',
-    'undecided：以上都不是',
     '',
-    '只返回 JSON，格式必须是：{"kind":"question","confidence":0.75}',
-    'kind 取值只能是 question / experience / fact / opinion / undecided。',
+    '判断顺序（按这个顺序想，但只输出最终结果）：',
+    '1. 先看「用户附注」——那是用户自己的话，最能代表他的立场；',
+    '2. 附注里出现「我 / 我当时 / 我小时候 / 我见过」这类第一人称亲历，优先判 experience；',
+    '3. 附注在表达「好 / 不好 / 应该 / 更强 / 有意义」这类判断，判 opinion；',
+    '4. 附注在陈述可核实的客观信息（数据、时间、别人的事迹），判 fact；',
+    '5. 附注在发问或表达困惑，判 question；',
+    '6. 附注为空时，按同样的逻辑看原文。',
+    '',
+    '注意：内容只要表达了一个立场或评价，即使很短，也是 opinion；',
+    '只要是用户自己的亲身经历，即使包含事实成分，也优先 experience。',
+    '必须给出四类中的一个，不要因为不确定就回避。',
+    '',
+    '只返回 JSON，格式必须是：{"kind":"opinion","confidence":0.75}',
+    'kind 取值只能是 question / experience / fact / opinion 之一。',
     'confidence 是 0 到 1 之间的小数，表示你的把握程度。',
     '不要输出任何解释、不要用 Markdown 代码块。'
   ].join('\n');
@@ -570,7 +587,8 @@ async function classifyByAI(text, note) {
     throw new Error('返回的不是合法 JSON');
   }
 
-  if (ALLOWED_KINDS.indexOf(parsed.kind) === -1) {
+  // 强制四选一：AI 若仍返回 undecided，按无效处理，交给重试
+  if (AI_KINDS.indexOf(parsed.kind) === -1) {
     throw new Error('返回的类别不合法');
   }
 
@@ -1124,14 +1142,14 @@ function setFragmentKind(id, kind) {
 // 启动时把还停在「未定」的碎片补一次分类（最多 3 条，避免烧额度）
 let repairing = false;
 
-async function repairUndecided() {
+async function repairUndecided(force) {
   if (repairing) {
     return;
   }
 
   const pending = fragments.filter(function (fragment) {
     return !fragment.kindFixed && (!fragment.kind || fragment.kind === 'undecided');
-  }).slice(0, 3);
+  }).slice(0, force ? 12 : 3);
 
   if (pending.length === 0) {
     return;
@@ -2117,7 +2135,22 @@ function render(list) {
     });
 
     if (undecidedItems.length > 0) {
-      gridEl.appendChild(createCell({ kind: 'undecided', name: '待归档' }, undecidedItems, true, group));
+      // 这一格只代表「还没拿到分类结果」，不代表「判断不了」。
+      // 打开页面会自动补分类，也可以点这里立刻重试。
+      const pendingCell = createCell({ kind: 'undecided', name: '待确认' }, undecidedItems, true, group);
+
+      const retryButton = document.createElement('button');
+      retryButton.type = 'button';
+      retryButton.className = 'cell-open-button';
+      retryButton.textContent = '重新识别（' + undecidedItems.length + ' 条）';
+      retryButton.addEventListener('click', function (event) {
+        event.stopPropagation();
+        repairUndecided(true);
+        showToast('正在重新识别…');
+      });
+      pendingCell.appendChild(retryButton);
+
+      gridEl.appendChild(pendingCell);
     }
 
     cabinetEl.appendChild(gridEl);
