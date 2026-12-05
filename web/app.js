@@ -2090,7 +2090,12 @@ function createCard(fragment, index) {
     card.classList.add('is-new');
   }
 
-  const kind = KIND_LABELS[fragment.kind] ? fragment.kind : 'undecided';
+  // 渲染时兜底：只要不是四类之一，就当场按句式算一个。
+  // 这样无论碎片是怎么进来的（插件同步 / 旧版本遗留 / kindFixed），
+  // 「待确认」这一格都不会再出现。
+  const kind = KIND_LABELS[fragment.kind] && fragment.kind !== 'undecided'
+    ? fragment.kind
+    : guessKindByShape(fragment.text);
 
   const kindEl = document.createElement('button');
   kindEl.type = 'button';
@@ -2374,7 +2379,37 @@ function renderReference(group) {
 }
 
 // ===== 主列表 =====
+// 渲染前把所有未分类的碎片按句式就地归位。
+// 只要走进渲染，就一定没有 undecided —— 不再依赖异步修复流程。
+function normalizeUndecidedKinds(list) {
+  if (!Array.isArray(list)) {
+    return false;
+  }
+
+  let changed = false;
+
+  list.forEach(function (fragment) {
+    if (!fragment) return;
+    if (fragment.kind && fragment.kind !== 'undecided' && KIND_LABELS[fragment.kind]) {
+      return;
+    }
+    const guessed = guessKindByShape(fragment.text);
+    if (guessed && guessed !== fragment.kind) {
+      fragment.kind = guessed;
+      if (!fragment.confidence) fragment.confidence = 0.2;
+      changed = true;
+    }
+  });
+
+  return changed;
+}
+
 function render(list) {
+  // 关键一步：先归位，再画。画出来的东西里不可能有「待确认」。
+  if (normalizeUndecidedKinds(list)) {
+    try { saveFragments(list); } catch (error) { /* 忽略 */ }
+  }
+
   lastFragments = list;
 
   listEl.innerHTML = '';
