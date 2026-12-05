@@ -8222,3 +8222,289 @@ body.is-modal-open {
 .topic-coach-row .ks-coach {
   align-items: center;
 }
+
+/* ============================================================
+   下一步指引：箭头方向、阅读器引导、复查引导、点卡片引导
+   ============================================================ */
+
+/* 箭头朝下：贴在气泡左下方，指向下面真正要点的东西 */
+.ks-coach-point--down {
+  padding-bottom: 34px;
+}
+
+.ks-coach-point--down .ks-coach-arrow {
+  left: 118px;
+  bottom: 2px;
+  width: 20px;
+  height: 30px;
+  margin-left: 0;
+}
+
+.ks-coach-point--down .ks-coach-arrow path {
+  stroke-dasharray: 4 4;
+  animation: ks-flow 1.3s linear infinite;
+}
+
+/* 箭头朝上：用于「回去再点一次上面那个按钮」 */
+.ks-coach-point--up {
+  padding-top: 26px;
+}
+
+.ks-coach-point--up .ks-coach-arrow {
+  left: 118px;
+  top: 0;
+  bottom: auto;
+  width: 20px;
+  height: 26px;
+}
+
+.ks-coach-point--up .ks-coach-arrow path {
+  stroke-dasharray: 4 4;
+  animation: ks-flow 1.3s linear infinite;
+}
+
+/* 阅读器里的划选引导：贴在正文上方 */
+.ks-coach--reader {
+  position: relative;
+  margin: 10px 12px 4px;
+  padding-bottom: 22px;
+  align-items: flex-start;
+}
+
+.ks-coach--reader .ks-coach-figure {
+  width: 92px !important;
+  min-width: 92px !important;
+}
+
+.ks-coach--reader .ks-coach-bubble {
+  padding: 11px 15px;
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+
+/* 复查引导：贴在挑刺按钮下方 */
+.ks-coach--recheck {
+  margin: 10px 0 0;
+  padding: 0;
+}
+
+.ks-coach--recheck .ks-coach-figure {
+  width: 88px !important;
+  min-width: 88px !important;
+}
+
+.ks-coach--recheck .ks-coach-bubble {
+  padding: 10px 14px;
+  font-size: 13px;
+  line-height: 1.7;
+  border-color: rgba(185, 74, 59, 0.4);
+  background: #fdf6ee;
+}
+
+.ks-coach--recheck .ks-coach-bubble::after {
+  background: #fdf6ee;
+  border-color: rgba(185, 74, 59, 0.4);
+}
+
+/* 点卡片引导：气泡下方箭头指向卡片列表 */
+.ks-coach--copy {
+  position: relative;
+  margin: 10px 0 6px;
+  padding-bottom: 24px;
+  align-items: flex-start;
+}
+
+.ks-coach--copy .ks-coach-figure {
+  width: 96px !important;
+  min-width: 96px !important;
+}
+
+.ks-coach--copy .ks-coach-bubble {
+  padding: 11px 15px;
+  font-size: 13.5px;
+  line-height: 1.7;
+  border-color: rgba(185, 74, 59, 0.4);
+  background: #fdf6ee;
+}
+
+.ks-coach--copy .ks-coach-bubble::after {
+  background: #fdf6ee;
+  border-color: rgba(185, 74, 59, 0.4);
+}
+
+/* recommend-copy-tip 原来是给纯文字的，现在装看山，去掉小字样式 */
+.recommend-copy-tip {
+  margin: 0;
+  font-size: inherit;
+  color: inherit;
+}
+
+@media (max-width: 720px) {
+  .ks-coach--reader .ks-coach-figure,
+  .ks-coach--copy .ks-coach-figure {
+    width: 72px !important;
+    min-width: 72px !important;
+  }
+}
+
+/* 箭头必须够大才看得见：之前太小，截图里只剩一条红线 */
+.ks-coach-point--down .ks-coach-arrow,
+.ks-coach-point--up .ks-coach-arrow {
+  width: 30px;
+  height: 40px;
+  left: 130px;
+}
+
+.ks-coach-point--down .ks-coach-arrow path,
+.ks-coach-point--up .ks-coach-arrow path {
+  stroke-width: 2.4;
+  stroke-dasharray: 5 4;
+}
+
+.ks-coach-point--down {
+  padding-bottom: 42px;
+}
+
+.ks-coach-point--up {
+  padding-top: 40px;
+}
+
+.ks-coach-point--up .ks-coach-arrow {
+  left: 130px;
+  top: 0;
+}
+
+/* 箭头位置微调：让它对准气泡文字的左端，而不是缩在边上 */
+.ks-coach-point--down .ks-coach-arrow,
+.ks-coach-point--up .ks-coach-arrow {
+  left: 150px;
+}
+
+/* 气泡宽度放开一点，别让长句被挤成两行半 */
+.ks-coach--reader .ks-coach-bubble,
+.ks-coach--recheck .ks-coach-bubble,
+.ks-coach--copy .ks-coach-bubble {
+  max-width: 560px;
+}
+
+/* 气泡收窄：flex-grow 是 1 时 max-width 挡不住拉伸，要一起改 */
+.ks-coach--reader .ks-coach-bubble,
+.ks-coach--recheck .ks-coach-bubble,
+.ks-coach--copy .ks-coach-bubble {
+  flex: 0 1 auto;
+  max-width: 520px;
+}
+
+/* 最后修正：气泡必须按内容宽度收缩，不能拉满；箭头对准气泡左侧 */
+.ks-coach--reader,
+.ks-coach--recheck,
+.ks-coach--copy {
+  align-items: flex-start;
+}
+
+.ks-coach--reader .ks-coach-bubble,
+.ks-coach--recheck .ks-coach-bubble,
+.ks-coach--copy .ks-coach-bubble {
+  flex: 0 0 auto;
+  width: auto;
+  max-width: 460px;
+}
+
+.ks-coach-point--down .ks-coach-arrow,
+.ks-coach-point--up .ks-coach-arrow {
+  left: 104px;
+}
+
+/* 阅读器里那一条不要撑满整行 */
+.ks-coach--reader {
+  max-width: 640px;
+}
+
+/* 箭头现在在气泡内部，定位相对气泡：朝下贴底、朝上贴顶 */
+.ks-coach-bubble {
+  position: relative;
+}
+
+.ks-coach-bubble > .ks-coach-arrow {
+  position: absolute;
+  left: 24px;
+  bottom: -38px;
+  width: 26px;
+  height: 36px;
+  overflow: visible;
+  pointer-events: none;
+  color: var(--cinnabar);
+}
+
+.ks-coach-bubble > .ks-coach-arrow path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-dasharray: 5 4;
+  animation: ks-flow 1.3s linear infinite;
+}
+
+.ks-coach-bubble > .ks-coach-arrow polygon {
+  fill: currentColor;
+}
+
+/* 朝上的变体：贴在气泡顶部 */
+.ks-coach-point--up .ks-coach-bubble > .ks-coach-arrow {
+  bottom: auto;
+  top: -38px;
+}
+
+/* 容器只留够箭头探出的空间，不再让箭头飘远 */
+.ks-coach-point--down { padding-bottom: 40px; }
+.ks-coach-point--up { padding-top: 40px; }
+
+/* ============================================================
+   局部动作：手臂层
+   思路：同一张图再叠一层，用 clip-path 只留举手那一侧，
+        轴心放在肩部，做 ±1.6° 的轻摆 —— 看上去是手在动，
+        而不是整只在跳。
+   ============================================================ */
+.ks-fig-arm {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  will-change: transform;
+}
+
+/* 举手在右侧（官方站姿：举羽毛笔） */
+.ks-fig--arm-right .ks-fig-arm {
+  clip-path: inset(0 0 52% 34%);
+  transform-origin: 34% 48%;
+  animation: ks-arm-swing-r 3.6s ease-in-out infinite;
+}
+
+/* 举手在左侧（大衣：抬爪指路） */
+.ks-fig--arm-left .ks-fig-arm {
+  clip-path: inset(0 34% 52% 0);
+  transform-origin: 66% 48%;
+  animation: ks-arm-swing-l 3.9s ease-in-out infinite;
+}
+
+@keyframes ks-arm-swing-r {
+  0%, 100% { transform: rotate(-1.6deg) translateY(0); }
+  50%      { transform: rotate(1.4deg) translateY(-1px); }
+}
+
+@keyframes ks-arm-swing-l {
+  0%, 100% { transform: rotate(1.6deg) translateY(0); }
+  50%      { transform: rotate(-1.4deg) translateY(-1px); }
+}
+
+/* 手臂摆动比身体慢半拍，才不会像机械同步 */
+.ks-fig--arm-right .ks-fig-arm { animation-delay: -0.8s; }
+.ks-fig--arm-left .ks-fig-arm  { animation-delay: -1.2s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ks-fig-arm { animation: none !important; }
+}

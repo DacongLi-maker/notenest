@@ -51,6 +51,9 @@ const KIND_NAMES = {
 
 // ===== 存储（localStorage，代替插件的 chrome.storage.local）=====
 const STORAGE_FRAGMENTS = 'workbench.fragments';
+// 墓碑：网页里删过的碎片 id。
+// 插件每次打开页面都会全量重推，不记下来就会出现「删了刷新又回来」。
+const STORAGE_DELETED_IDS = 'workbench.deletedIds';
 const STORAGE_API_KEY = 'workbench.deepseekKey';
 // 知乎开放平台的 Access Secret 与「每日推荐次数」记录
 const STORAGE_ZHIHU_KEY = 'zhihuKey';
@@ -65,6 +68,39 @@ function loadFragments() {
     return Array.isArray(list) ? list : [];
   } catch (error) {
     return [];
+  }
+}
+
+// 墓碑：读过哪些 id 被删过
+function loadDeletedIds() {
+  try {
+    const raw = localStorage.getItem(STORAGE_DELETED_IDS);
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+function saveDeletedIds(list) {
+  try {
+    // 只留最近 500 条，避免无限膨胀
+    const trimmed = list.slice(-500);
+    localStorage.setItem(STORAGE_DELETED_IDS, JSON.stringify(trimmed));
+  } catch (error) {
+    /* 存不进去不影响主流程 */
+  }
+}
+
+function markDeleted(id) {
+  if (id === undefined || id === null || id === '') {
+    return;
+  }
+  const list = loadDeletedIds();
+  const key = String(id);
+  if (list.indexOf(key) === -1) {
+    list.push(key);
+    saveDeletedIds(list);
   }
 }
 
@@ -458,14 +494,22 @@ function assembleSkeleton(list) {
 // ===== DeepSeek 调用（网页里直接请求，不需要后台 worker）=====
 // 云函数闲时会被回收，第一次请求要等冷启动。
 // 8 秒不够用，会导致碎片卡在「待归档」，所以放宽到 15 秒（与创作建议一致）。
-const AI_TIMEOUT_MS = 15000;
+// 云函数闲时被回收，首次请求要等冷启动。分类是最早发出的请求，
+// 给足 25 秒，宁可慢一点也不要第一次就失败。
+const AI_TIMEOUT_MS = 25000;
 const SPLIT_TIMEOUT_MS = 20000;
 const SUGGEST_TIMEOUT_MS = 15000;
 const DRAFT_TIMEOUT_MS = 20000;
 const CHAT_TIMEOUT_MS = 20000;
 
 function stripCodeFence(content) {
-  return content.replace(/```json/gi, '').replace(/```/g, '').trim();
+  return String(content)
+    // 有些模型会在 JSON 里插入 <|endoftext|> 之类的控制 token，
+    // 直接 JSON.parse 会失败，导致分类「第一次不成功」
+    .replace(/<\|[^|>]*\|>/g, '')
+    .replace(/```json/gi, '')
+    .replace(/```/g, '')
+    .trim();
 }
 
 // plainText 为 true 时不要 JSON 格式约束（对话轮次用纯文本回复）
@@ -1104,6 +1148,30 @@ function createKanshanFigure(options) {
   head.decoding = 'async';
   wrap.appendChild(head);
 
+  // 手臂层：只对「明显举手」的两套加，做小幅摆动，像手在动
+  // 镜像会让举手换边，这里跟着翻
+  let armSide = opts.armSide || null;
+  if (!armSide) {
+    if (figure === 'guide') {
+      armSide = opts.mirror ? 'left' : 'right';
+    } else if (figure === 'coat') {
+      armSide = opts.mirror ? 'right' : 'left';
+    }
+  }
+
+  if (armSide) {
+    wrap.classList.add('ks-fig--arm-' + armSide);
+
+    const arm = document.createElement('img');
+    arm.className = 'ks-fig-arm';
+    arm.src = file;
+    arm.alt = '';
+    arm.setAttribute('aria-hidden', 'true');
+    arm.loading = 'lazy';
+    arm.decoding = 'async';
+    wrap.appendChild(arm);
+  }
+
 
   return wrap;
 }
@@ -1230,13 +1298,14 @@ function classifyWithRetry(text, note, attempt) {
   const round = attempt || 1;
 
   return classifyByAI(text, note).catch(function (error) {
-    if (round >= 2) {
+    // 一共试 3 次（首次 + 2 次重试），间隔递增
+    if (round >= 3) {
       throw error;
     }
     return new Promise(function (resolve, reject) {
       setTimeout(function () {
         classifyWithRetry(text, note, round + 1).then(resolve).catch(reject);
-      }, 900);
+      }, round * 1200);
     });
   });
 }
@@ -1371,6 +1440,9 @@ function saveQuickInput() {
 // 列表渲染
 // ============================================================
 function deleteFragment(id) {
+  // 先记墓碑，再删。插件下次推同样的 id 过来时会被跳过
+  markDeleted(id);
+
   fragments = fragments.filter(function (fragment) {
     return fragment.id !== id;
   });
@@ -1721,6 +1793,8 @@ function requestDeleteGroup(group) {
     const ids = {};
     group.fragments.forEach(function (fragment) {
       ids[fragment.id] = true;
+      // 整盒删除也要记墓碑，否则插件重推时会整盒复活
+      markDeleted(fragment.id);
     });
 
     fragments = fragments.filter(function (fragment) {
@@ -2604,6 +2678,22 @@ function pushChatMessage(message) {
 }
 
 // 点「让 AI 挑挑刺」：第一轮质疑直接作为 AI 的第一条气泡
+// 挑完刺后，把「改完再点一次」这件事指出来
+function showRecheckCoach() {
+  var el = document.getElementById('recheckCoach');
+  if (el) {
+    el.hidden = false;
+  }
+}
+
+// 用户重新开始写（改动草稿）时先收起，避免一直挂着
+function hideRecheckCoach() {
+  var el = document.getElementById('recheckCoach');
+  if (el) {
+    el.hidden = true;
+  }
+}
+
 async function runDraftReview() {
   if (draftReviewLoading || chatThinking) {
     return;
@@ -2649,6 +2739,7 @@ async function runDraftReview() {
       renderChat();
 
       draftReviewButton.textContent = '改好了，再检查一次';
+      showRecheckCoach();
       chatInput.focus();
     })
     .catch(function (error) {
@@ -4842,6 +4933,10 @@ clearButton.addEventListener('click', function () {
   if (!confirm('确定要清空暗格吗？清空后无法恢复。')) {
     return;
   }
+  // 清空等于全删，全部记墓碑，否则插件一推又全回来
+  fragments.forEach(function (fragment) {
+    markDeleted(fragment.id);
+  });
   fragments = [];
   Object.keys(adviceState).forEach(function (key) {
     delete adviceState[key];
@@ -4934,6 +5029,12 @@ function importFragments(data, options) {
   const fresh = [];
   let skipped = 0;
 
+  // 网页里删过的 id 不再导回来（插件重推时靠这个挡住）
+  const deletedSet = {};
+  loadDeletedIds().forEach(function (id) {
+    deletedSet[String(id)] = true;
+  });
+
   data.fragments.forEach(function (item) {
     if (!item || typeof item !== 'object') {
       return;
@@ -4943,6 +5044,12 @@ function importFragments(data, options) {
 
     // 没有 id 就没法去重，跳过
     if (id === undefined || id === null || id === '') {
+      skipped += 1;
+      return;
+    }
+
+    // 删过的就别再进来了
+    if (deletedSet[String(id)]) {
       skipped += 1;
       return;
     }
@@ -5132,6 +5239,26 @@ document.addEventListener('keydown', function (event) {
 });
 
 draftReviewButton.addEventListener('click', runDraftReview);
+
+// 草稿区那条「就在下面这张纸上写」的引导：
+// 用户开始打字就收起 —— 已经在写了，不用再教
+(function () {
+  var coachEl = document.querySelector('.ks-coach--draft');
+  if (!coachEl || !draftInput) {
+    return;
+  }
+
+  function syncDraftCoach() {
+    var hasText = draftInput.value.trim().length > 0;
+    coachEl.hidden = hasText;
+    if (hasText) {
+      hideRecheckCoach();
+    }
+  }
+
+  draftInput.addEventListener('input', syncDraftCoach);
+  syncDraftCoach();
+})();
 
 // 对话：点「发送」或回车，都发出一条回应
 chatSend.addEventListener('click', sendChatMessage);

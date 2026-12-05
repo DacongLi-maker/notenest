@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>notenest</title>
-  <link rel="stylesheet" href="app.css?v=20261206b" />
+  <link rel="stylesheet" href="app.css?v=20261206f" />
 </head>
 <body>
   <div class="app">
@@ -123,7 +123,24 @@
         <!-- 返回条：阅读态下左栏被隐藏，返回入口必须放在这里 -->
         <div class="zhihu-reader-bar">
           <button type="button" class="zhihu-back" id="zhihuReaderBack">← 返回素材列表</button>
-          <p class="zhihu-reader-hint">划选一句让你有想法的话，就能存进暗格</p>
+        </div>
+
+        <!-- 进门第一件事：告诉用户「划选」这个动作。箭头朝下指着正文 -->
+        <div class="ks-coach ks-coach--reader ks-coach-point ks-coach-point--down">
+          <div class="ks-coach-figure ks-fig ks-fig--beret ks-fig--peek">
+            <img class="ks-fig-body" src="assets/kanshan-beret.png" alt="" loading="lazy" decoding="async" />
+            <img class="ks-fig-head" src="assets/kanshan-beret.png" alt="" aria-hidden="true" loading="lazy" decoding="async" />
+          </div>
+          <div class="ks-coach-bubble">
+            <p>用鼠标<strong>划选一句让你有想法的话</strong>，松手就会浮出「存进暗格」<br />就这样，把读到的接住</p>
+            <div class="ks-coach-arrow">
+            <svg viewBox="0 0 24 30" aria-hidden="true">
+              <path d="M12 2c0 10 0 16 0 22" />
+              <polygon points="12,29 7,21 17,21" />
+            </svg>
+          </div>
+              </div>
+          
         </div>
 
         <div class="zhihu-reader-scroll">
@@ -256,6 +273,29 @@
               <button type="button" class="draft-clear-button" id="draftClearButton" hidden>清空草稿</button>
               <button type="button" class="draft-review-button" id="draftReviewButton">让 AI 挑挑刺</button>
             </div>
+
+            <!-- 挑刺完成后的下一步引导：改完回来复查（默认隐藏，挑完才出现） -->
+            <div class="ks-coach ks-coach--recheck ks-coach-point ks-coach-point--up" id="recheckCoach" hidden>
+              <div class="ks-coach-arrow">
+                <svg viewBox="0 0 24 30" aria-hidden="true">
+                  <path d="M12 28c0-10 0-16 0-22" />
+                  <polygon points="12,1 7,9 17,9" />
+                </svg>
+              </div>
+              <div class="ks-coach-figure ks-fig ks-fig--reading ks-fig--settle">
+                <img class="ks-fig-body" src="assets/kanshan-reading-r.png" alt="" loading="lazy" decoding="async" />
+                <img class="ks-fig-head" src="assets/kanshan-reading-r.png" alt="" aria-hidden="true" loading="lazy" decoding="async" />
+              </div>
+              <div class="ks-coach-bubble">
+                <p>照右边那几条改完，<strong>再点一次上面这个按钮</strong><br />我会告诉你哪里改好了</p>
+                <div class="ks-coach-arrow">
+                  <svg viewBox="0 0 24 30" aria-hidden="true">
+                    <path d="M12 2c0 10 0 16 0 22" />
+                    <polygon points="12,29 7,21 17,21" />
+                  </svg>
+                </div>
+              </div>
+            </div>
           </section>
 
           <!-- ===== 发到哪里：调知乎开放平台推荐真实问题 ===== -->
@@ -264,9 +304,10 @@
 
             <!-- 看山指着匹配按钮：写完别停，找到该发的地方才算闭环 -->
             <div class="ks-coach ks-coach--recommend">
-              <div class="ks-coach-figure ks-fig ks-fig--guide ks-fig--lean">
+              <div class="ks-coach-figure ks-fig ks-fig--guide ks-fig--lean ks-fig--arm-left">
                 <img class="ks-fig-body" src="assets/kanshan-guide-r.png" alt="" loading="lazy" decoding="async" />
                 <img class="ks-fig-head" src="assets/kanshan-guide-r.png" alt="" aria-hidden="true" loading="lazy" decoding="async" />
+                <img class="ks-fig-arm" src="assets/kanshan-guide-r.png" alt="" aria-hidden="true" loading="lazy" decoding="async" />
               </div>
               <div class="ks-coach-bubble">
                 <p>写完了别放着——<strong>点下面这个按钮</strong>，我帮你找该发在哪个问题下</p>
@@ -280,7 +321,25 @@
             <p class="recommend-status" id="recommendStatus"></p>
 
             <!-- 常驻提示：有推荐结果时和结果一起出现 -->
-            <p class="recommend-copy-tip" id="recommendCopyTip" hidden>点下面任意一个问题，会先帮你复制好草稿；到问题页点「写回答」，直接粘贴就行</p>
+            <!-- 匹配出结果后：换成看山指着卡片，教用户怎么发出去 -->
+            <div class="recommend-copy-tip" id="recommendCopyTip" hidden>
+              <div class="ks-coach ks-coach--copy ks-coach-point ks-coach-point--down">
+                <div class="ks-coach-figure ks-fig ks-fig--coat ks-fig--lookside">
+                  <img class="ks-fig-body" src="assets/kanshan-coat.png" alt="" loading="lazy" decoding="async" />
+                  <img class="ks-fig-head" src="assets/kanshan-coat.png" alt="" aria-hidden="true" loading="lazy" decoding="async" />
+                </div>
+                <div class="ks-coach-bubble">
+                  <p><strong>点下面任意一个问题</strong>，草稿会自动复制<br />到那边点「写回答」，粘贴就能发</p>
+                  <div class="ks-coach-arrow">
+                    <svg viewBox="0 0 24 30" aria-hidden="true">
+                      <path d="M12 2c0 10 0 16 0 22" />
+                      <polygon points="12,29 7,21 17,21" />
+                    </svg>
+                  </div>
+                </div>
+                
+              </div>
+            </div>
 
             <!-- 结果列表：拿到数据前一直隐藏 -->
             <div class="recommend-results" id="recommendResults" hidden></div>
@@ -425,8 +484,8 @@
   </div>
 
   <!-- 带版本号，避免浏览器用上旧缓存（之前确实遇到过旧 JS 仍读已删除节点的问题） -->
-  <script src="app.js?v=20261206b"></script>
-  <script src="desk.js?v=20261206b"></script>
-  <script src="oauth-client.js?v=20261206b"></script>
+  <script src="app.js?v=20261206f"></script>
+  <script src="desk.js?v=20261206f"></script>
+  <script src="oauth-client.js?v=20261206f"></script>
 </body>
 </html>
