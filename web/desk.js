@@ -80,6 +80,21 @@ function renderDeskChat() {
   deskBodyEl.scrollTop = deskBodyEl.scrollHeight;
 }
 
+// 统一控制「去创作」按钮：只要选中了有素材的盒子就显示。
+// 不等建议生成 —— 用户攒了料就该随时能开写。
+function syncGoCreateButton() {
+  if (!deskGoCreateEl) {
+    return;
+  }
+
+  var ready = !!(deskGroup && deskGroup.fragments && deskGroup.fragments.length > 0);
+  deskGoCreateEl.hidden = !ready;
+
+  if (ready && deskGroup.topic) {
+    deskGoCreateEl.textContent = '去创作「' + deskGroup.topic + '」→';
+  }
+}
+
 // 盒子上方按钮：只基于这一盒素材生成建议，送进右侧对话
 async function requestDeskAdvice(group) {
   if (deskThinking || !group || group.fragments.length === 0) {
@@ -90,9 +105,8 @@ async function requestDeskAdvice(group) {
   deskMessages = [];
   deskAdviceItems = [];
 
-  if (deskGoCreateEl) {
-    deskGoCreateEl.hidden = true;
-  }
+  // 只要选中了这一盒，随时可以去创作 —— 不依赖是否生成过建议
+  syncGoCreateButton();
 
   if (!getApiKey() && !useBackendAI()) {
     deskMessages.push({ role: 'ai', status: 'error', text: '请先在设置里填入 key，或启动本地代理。' });
@@ -121,10 +135,7 @@ async function requestDeskAdvice(group) {
     });
 
     renderDeskChat();
-
-    if (deskGoCreateEl) {
-      deskGoCreateEl.hidden = false;
-    }
+    syncGoCreateButton();
   } catch (error) {
     deskThinking = false;
     deskMessages.push({
@@ -247,4 +258,5 @@ if (deskGoCreateEl) {
   });
 }
 
+syncGoCreateButton();
 renderDeskChat();

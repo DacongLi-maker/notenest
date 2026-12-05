@@ -3439,15 +3439,40 @@ body {
   padding: 0 18px;
 }
 
+/* 「去创作」是这一屏的主行动，做成整行主按钮：
+   攒了料就该随时能开写，不该是个小配角 */
 .desk-go-create {
-  margin-bottom: 10px;
-  padding: 7px 14px;
+  flex: 1 1 auto;
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 13px 18px;
   border: 1px solid var(--cinnabar);
-  border-radius: 6px;
+  border-radius: 9px;
   background: var(--cinnabar);
   color: #fff;
-  font-size: 13px;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+  text-align: center;
   cursor: pointer;
+  box-shadow: 0 2px 8px rgba(185, 74, 59, 0.22);
+  transition: background 0.18s ease, box-shadow 0.18s ease, transform 0.12s ease;
+}
+
+.desk-go-create:hover {
+  background: #a63f31;
+  box-shadow: 0 3px 12px rgba(185, 74, 59, 0.3);
+}
+
+.desk-go-create:active {
+  transform: translateY(1px);
+}
+
+.desk-go-create:focus-visible {
+  outline: 2px solid var(--cinnabar);
+  outline-offset: 3px;
 }
 
 .desk-go-create[hidden] {
