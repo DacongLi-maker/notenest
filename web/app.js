@@ -1414,6 +1414,18 @@ function createTopicHead(group) {
   });
   adviceRow.appendChild(adviceButton);
 
+  // 「去创作」始终在这一页可见：攒了料就该随时能开写，
+  // 不该逼用户先点一遍「给点创作建议」。
+  const goCreateButton = document.createElement('button');
+  goCreateButton.type = 'button';
+  goCreateButton.className = 'topic-go-create';
+  goCreateButton.textContent = '去创作 →';
+  goCreateButton.title = '带着这一盒素材去写';
+  goCreateButton.addEventListener('click', function () {
+    startWriting(group);
+  });
+  adviceRow.appendChild(goCreateButton);
+
   headerEl.appendChild(adviceRow);
 
   return headerEl;
