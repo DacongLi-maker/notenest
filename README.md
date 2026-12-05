@@ -4,10 +4,10 @@
 
 知乎黑客松 S3 参赛作品 ·「AI × 知识与探索」赛道
 
-**在线体验**：<https://www.zhihu.com/project/detail/120998>（打开即用，无需安装）
-**插件下载**：<https://github.com/DacongLi-maker/notenest/releases/download/v0.1.0/NoteNest-extension-v0.1.0.zip>（54 KB，Chrome 加载已解压的扩展程序即可）
+**在线体验**：<https://8gd2v8x97dsn.aiworks.site/>（打开即用，无需注册、无需安装）
+**插件下载**：<https://github.com/DacongLi-maker/notenest/raw/main/downloads/NoteNest-extension-v0.2.1.zip>（56 KB，Chrome 加载已解压的扩展程序即可）
 
-网页工作台是主体，装不装插件都能完整体验；插件用于在知乎原生页面划选采集。
+网页工作台是主体，装不装插件都能完整体验；插件用于在知乎原生页面划选采集，并把碎片自动同步到工作台。
 
 ---
 
@@ -70,19 +70,47 @@ NoteNest 对应三件事：**在阅读现场接住想法 → 把碎片归拢成�
 纯原生实现，零前端框架，零构建步骤。
 
 ```
-前端  index.html + app.js + app.css + desk.js
+前端  index.html + app.js + app.css + desk.js + oauth-client.js
       原生 JS，localStorage 持久化
 
-后端  server.js
+后端  server.js + oauth.js
       Node 原生 http 模块，零依赖
       密钥只存在服务端，前端请求不携带任何 key
       服务端限流：单 IP 每日 120 次，全站每日 500 次
 
 插件  Chrome MV3
       window.getSelection() 划选，chrome.storage.local 暂存
+      bridge.js 在工作台页面自动推送暗格碎片，无需手动点同步
 
 外部  知乎开放平台 API（搜索 / 热榜 / 收藏夹 / 推荐问题）
+      知乎 OAuth（授权跳转 / token 交换，用户数据接口附 X-OAuth-Token）
       DeepSeek API（分类 / 命名 / 建议 / 质疑 / 对话 / 相关性打分）
+```
+
+### 知乎账号登录（可选）
+
+产品不设自有账号体系：无注册、无密码、无用户数据库，**不登录也能使用全部功能**。
+界面上的「用知乎账号登录」是可选的第三方 OAuth 授权，用于把素材来源从示例切换为访客自己的公开收藏与创作。
+
+实现要点：
+
+- `app_key` 只在服务端使用，前端不接触
+- 用户 access token 加密后放进 HttpOnly Cookie（AES-256-GCM，密钥由 app_key 派生），
+  不依赖进程内存，云函数多实例下也不会掉登录态
+- token 有效期 1 小时且无 refresh，过期后提示重新授权，不做静默续期
+- 调用用户数据接口时，`Authorization`（Access Secret）与 `X-OAuth-Token`（用户 token）同时提供
+
+### 三层降级
+
+授权只覆盖公开收藏夹，且需实名账号。所以素材来源设计成三级回落，
+保证任何访客打开都有内容可看：
+
+```
+① 访客已授权且读得到收藏  → 从访客自己的收藏与创作出发
+        ↓ 读不到（私密 / 空 / 未实名）
+② 回落到作者收藏          → 展示作者关注的方向
+        ↓ 仍不可用
+③ 回落到公共内容          → 知乎热榜
 ```
 
 ### 为什么要加这层后端代理
@@ -102,6 +130,10 @@ NoteNest 对应三件事：**在阅读现场接住想法 → 把碎片归拢成�
 | `GET /api/zhihu/me-contents` | 本人创作 |
 | `GET /api/zhihu/favorites` | 收藏夹列表 |
 | `GET /api/zhihu/favorites-items` | 收藏夹内容 |
+| `GET /api/oauth/status` | 当前授权状态 |
+| `GET /api/oauth/start` | 发起知乎授权（302 到授权页）|
+| `GET /auth/callback` | 接收授权码并换取 token |
+| `POST /api/oauth/logout` | 断开授权 |
 
 ## 本地运行
 
@@ -138,22 +170,27 @@ Chrome → `chrome://extensions` → 打开「开发者模式」→「加载已�
 
 ## 已知限制
 
-**当前演示版的素材来自作者的兴趣方向，不是访客自己的知乎数据。**
-
-原因是知乎开放平台的 OAuth 授权有三个客观约束：
+知乎 OAuth 已接入，但协议本身有三个客观约束：
 
 1. 授权范围仅覆盖**公开**收藏夹，私密收藏夹拿不到
-2. 需要用户实名且绑定手机号
-3. token 有效期 1 小时且无 refresh 机制
+2. 需要用户实名且绑定手机号，未实名账号无法通过校验
+3. token 有效期 1 小时且无 refresh 机制，过期需重新授权
 
-因此设计了三层降级：**用户自己的收藏 → 作者的收藏 → 知乎热榜**。拿到 OAuth 凭据后可无缝切到第一层，降级路径已经铺好。
+因此设计了三层降级（见上文），未授权或读不到数据时自动回落，
+**任何访客打开都有内容可看，不依赖授权状态**。
+
+其他限制：
+
+- 知乎接口不返回「问题描述」字段，卡片用 AI 概括替代
+- 回答正文为接口返回的摘要（可达千字），底部提供原文链接
+- 碎片存浏览器 localStorage，换设备不会同步
+- 仓库省略了 6 个动画 GIF（见文末）
 
 ## 演进规划
 
-- 接入 OAuth，素材源切换为访客自己的知乎数据
+- 接入持久化存储与账号体系，实现跨设备碎片同步
 - 暗格主题归拢支持手动调整与合并
 - 草稿自检补充事实核查维度
-- 跨设备同步
 
 ## 关于作者
 
