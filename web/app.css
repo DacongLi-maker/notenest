@@ -7103,3 +7103,62 @@ body.is-modal-open {
   opacity: 0;
   transform: translateX(-50%) translateY(8px);
 }
+
+/* ===== 碎片类别：可点击 + 改类选单 ===== */
+.fragment-kind.is-clickable {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid transparent;
+  background-image: none;
+  font-family: inherit;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.fragment-kind.is-clickable:hover {
+  border-color: currentColor;
+  opacity: 0.82;
+}
+
+.fragment-kind.is-clickable:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.kind-picker {
+  position: absolute;
+  z-index: 9998;
+  min-width: 132px;
+  padding: 5px;
+  border: 1px solid rgba(58, 50, 40, 0.16);
+  border-radius: 10px;
+  background: #fdfaf3;
+  box-shadow: 0 6px 20px rgba(58, 44, 28, 0.16);
+}
+
+.kind-picker-item {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #3a3228;
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1.5;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.kind-picker-item:hover {
+  background: rgba(212, 196, 168, 0.38);
+}
+
+.kind-picker-item.is-current {
+  color: #b94a3b;
+  font-weight: 600;
+}

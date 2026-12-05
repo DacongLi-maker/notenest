@@ -1060,13 +1060,14 @@ function addFragment(text, note, source, fixedKind, extra) {
 
   // 本地规则先给结果；AI 可用时再异步校正一次（能力由服务端提供）
   if (!fixedKind && useBackendAI()) {
-    classifyByAI(fragment.text, fragment.note)
+    classifyWithRetry(fragment.text, fragment.note)
       .then(function (result) {
         const target = fragments.filter(function (item) {
           return item.id === fragment.id;
         })[0];
 
-        if (target && target.kind !== result.kind) {
+        // 用户已经手动定过类，就不再被 AI 覆盖
+        if (target && !target.kindFixed && target.kind !== result.kind) {
           target.kind = result.kind;
           target.confidence = result.confidence;
           commit(true);
@@ -1078,6 +1079,139 @@ function addFragment(text, note, source, fixedKind, extra) {
   }
 
   return fragment;
+}
+
+// ============================================================
+// 分类兜底
+// ============================================================
+// AI 分类是异步的，失败时原来只 catch 掉、什么都不做，
+// 碎片就永久停在「待归档」，用户没有任何办法补救。
+// 这里加三层兜底：失败重试一次、启动时补分类、点击类别手动改。
+
+// 带一次重试的分类：第一次失败后隔 900ms 再来一次
+function classifyWithRetry(text, note, attempt) {
+  const round = attempt || 1;
+
+  return classifyByAI(text, note).catch(function (error) {
+    if (round >= 2) {
+      throw error;
+    }
+    return new Promise(function (resolve, reject) {
+      setTimeout(function () {
+        classifyWithRetry(text, note, round + 1).then(resolve).catch(reject);
+      }, 900);
+    });
+  });
+}
+
+// 把一条碎片改成某个类别，并落盘、重绘
+function setFragmentKind(id, kind) {
+  if (!KIND_LABELS[kind]) {
+    return;
+  }
+
+  fragments = fragments.map(function (fragment) {
+    if (fragment.id !== id) {
+      return fragment;
+    }
+    return Object.assign({}, fragment, { kind: kind, confidence: 1, kindFixed: true });
+  });
+
+  commit(true);
+  showToast('已改到「' + KIND_NAMES[kind] + '」');
+}
+
+// 启动时把还停在「未定」的碎片补一次分类（最多 3 条，避免烧额度）
+let repairing = false;
+
+async function repairUndecided() {
+  if (repairing) {
+    return;
+  }
+
+  const pending = fragments.filter(function (fragment) {
+    return !fragment.kindFixed && (!fragment.kind || fragment.kind === 'undecided');
+  }).slice(0, 3);
+
+  if (pending.length === 0) {
+    return;
+  }
+
+  repairing = true;
+
+  for (let i = 0; i < pending.length; i += 1) {
+    const item = pending[i];
+
+    try {
+      const result = await classifyWithRetry(item.text, item.note || '');
+
+      if (result.kind === 'undecided') {
+        continue;
+      }
+
+      const alive = fragments.filter(function (fragment) {
+        return fragment.id === item.id;
+      })[0];
+
+      if (alive && !alive.kindFixed) {
+        alive.kind = result.kind;
+        alive.confidence = result.confidence;
+        commit(true);
+      }
+    } catch (error) {
+      // 单条失败不影响后面的；下次打开页面还会再试
+    }
+  }
+
+  repairing = false;
+}
+
+// 点类别标签：弹一个小选单，手动指定这条碎片属于哪一格
+function openKindPicker(anchorEl, fragment) {
+  const existing = document.getElementById('kindPicker');
+  if (existing) {
+    existing.remove();
+    return;
+  }
+
+  const menu = document.createElement('div');
+  menu.id = 'kindPicker';
+  menu.className = 'kind-picker';
+
+  DRAWER_KINDS.forEach(function (def) {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'kind-picker-item';
+    item.textContent = KIND_LABELS[def.kind] + ' ' + def.name;
+    if (fragment.kind === def.kind) {
+      item.classList.add('is-current');
+    }
+    item.addEventListener('click', function (event) {
+      event.stopPropagation();
+      setFragmentKind(fragment.id, def.kind);
+      menu.remove();
+    });
+    menu.appendChild(item);
+  });
+
+  document.body.appendChild(menu);
+
+  const rect = anchorEl.getBoundingClientRect();
+  const top = rect.bottom + window.scrollY + 6;
+  let left = rect.left + window.scrollX;
+  const maxLeft = window.innerWidth + window.scrollX - menu.offsetWidth - 12;
+  if (left > maxLeft) {
+    left = Math.max(12, maxLeft);
+  }
+  menu.style.top = top + 'px';
+  menu.style.left = left + 'px';
+
+  setTimeout(function () {
+    document.addEventListener('click', function close() {
+      menu.remove();
+      document.removeEventListener('click', close);
+    }, { once: true });
+  }, 0);
 }
 
 function saveQuickInput() {
@@ -1647,9 +1781,15 @@ function createCard(fragment, index) {
 
   const kind = KIND_LABELS[fragment.kind] ? fragment.kind : 'undecided';
 
-  const kindEl = document.createElement('span');
-  kindEl.className = 'fragment-kind fragment-kind-' + kind;
+  const kindEl = document.createElement('button');
+  kindEl.type = 'button';
+  kindEl.className = 'fragment-kind fragment-kind-' + kind + ' is-clickable';
   kindEl.textContent = KIND_LABELS[kind];
+  kindEl.title = '点这里可以改类别';
+  kindEl.addEventListener('click', function (event) {
+    event.stopPropagation();
+    openKindPicker(kindEl, fragment);
+  });
 
   const textEl = document.createElement('p');
   textEl.className = 'fragment-text';
@@ -4974,3 +5114,9 @@ if (window.NN_OAUTH_READY) {
 }
 
 loadZhihuHotList();
+
+// 打开页面时，把还停在「待归档」的碎片补一次分类
+// 延迟 1.2 秒，避开首屏渲染与素材请求，不抢带宽
+setTimeout(function () {
+  repairUndecided();
+}, 1200);
