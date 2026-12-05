@@ -4527,8 +4527,11 @@ function handleImportText(raw) {
 // 校验 + 按 id 去重 + 合并 + 重新渲染
 // options.silent 为 true：不弹 confirm、直接导入，用轻提示告知结果（插件同步用）
 // options.silent 为 false：保持文件导入的行为（先 confirm 再导入）
+// options.quiet 为 true：自动同步专用 —— 没有新碎片时完全不提示，
+//   否则每次打开页面都会弹一句「同步 0 条」，反而打扰
 function importFragments(data, options) {
   const silent = !!(options && options.silent);
+  const quiet = !!(options && options.quiet);
 
   // ---- 校验：字段一律不盲信 ----
   if (!data || typeof data !== 'object' || data.app !== 'first-reader') {
@@ -4588,6 +4591,9 @@ function importFragments(data, options) {
   });
 
   if (fresh.length === 0) {
+    if (quiet) {
+      return;
+    }
     if (silent) {
       showToast('已从插件同步 0 条碎片（跳过 ' + skipped + ' 条已存在的）');
       return;
@@ -4608,7 +4614,11 @@ function importFragments(data, options) {
   commit();
 
   if (silent) {
-    showToast('已从插件同步 ' + fresh.length + ' 条碎片（跳过 ' + skipped + ' 条已存在的）');
+    if (quiet) {
+      showToast('已自动同步 ' + fresh.length + ' 条来自插件的碎片');
+    } else {
+      showToast('已从插件同步 ' + fresh.length + ' 条碎片（跳过 ' + skipped + ' 条已存在的）');
+    }
   } else {
     alert('导入成功：新增 ' + fresh.length + ' 条');
   }
@@ -4634,7 +4644,8 @@ window.addEventListener('message', function (event) {
     return;
   }
 
-  importFragments(payload, { silent: true });
+  // auto 为 true 表示插件桥自动推送（用户没点任何按钮）
+  importFragments(payload, { silent: true, quiet: message.auto === true });
 });
 
 // 安全版：不再有「保存密钥」按钮。

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "NoteNest 朝念夕拾",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "在知乎页面上选中文字，随手拾进「灵感暗格」，攒成一篇敢发出来的回答。",
   "icons": {
     "16": "icon16.png",
@@ -43,6 +43,15 @@
       ],
       "css": [
         "content.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.aiworks.site/*"
+      ],
+      "js": [
+        "bridge.js"
       ],
       "run_at": "document_idle"
     }
