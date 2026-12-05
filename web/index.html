@@ -53,7 +53,7 @@
         <div class="panel-header-right">
           <button type="button" class="zhihu-auth" id="zhihuAuthButton" title="用知乎账号登录，让素材来自你自己的收藏">
             <span class="zhihu-auth-dot" id="zhihuAuthDot"></span>
-            <span id="zhihuAuthText">连接知乎</span>
+            <span id="zhihuAuthText">用知乎账号登录</span>
           </button>
           <span class="panel-count" id="count">共 0 条</span>
         </div>
@@ -63,6 +63,16 @@
     <div class="zhihu-view" id="zhihuView">
       <!-- 顶部：搜索框横跨整页 -->
       <section class="zhihu-entry">
+        <!-- 未登录时的登录引导卡：说清登录能带来什么，一键直达授权 -->
+        <div class="zhihu-login-card" id="zhihuLoginCard" hidden>
+          <div class="zhihu-login-copy">
+            <p class="zhihu-login-title">用知乎账号登录，素材就来自你自己</p>
+            <p class="zhihu-login-sub">登录后读取你公开的收藏与创作，按你的兴趣挑素材；不登录也能先用作者的示例逛一逛。</p>
+          </div>
+          <button type="button" class="zhihu-login-cta" id="zhihuLoginCta">用知乎账号登录</button>
+          <button type="button" class="zhihu-login-close" id="zhihuLoginClose" aria-label="暂时不用，先逛示例">×</button>
+        </div>
+
         <p class="zhihu-lead">看看作者关注的方向，从里面挑点能启发你的素材</p>
 
         <div class="zhihu-search-row">

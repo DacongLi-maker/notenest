@@ -6918,30 +6918,52 @@ body.is-modal-open {
   gap: 12px;
 }
 
+/* 顶部按钮：实心朱砂、常驻可见，不再靠透明度压低存在感 */
 .zhihu-auth {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 11px;
-  border: 1px solid currentColor;
+  gap: 7px;
+  padding: 7px 16px;
+  border: 1px solid transparent;
   border-radius: 999px;
-  background: transparent;
-  color: inherit;
+  background: #b94a3b;
+  color: #fdfaf3;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 600;
   line-height: 1.4;
-  opacity: 0.62;
+  letter-spacing: 0.01em;
   cursor: pointer;
-  transition: opacity 0.18s ease, border-color 0.18s ease;
+  box-shadow: 0 1px 3px rgba(120, 46, 36, 0.22);
+  transition: background 0.18s ease, box-shadow 0.18s ease, transform 0.12s ease;
 }
 
 .zhihu-auth:hover {
-  opacity: 0.95;
+  background: #a63f31;
+  box-shadow: 0 2px 7px rgba(120, 46, 36, 0.3);
+}
+
+.zhihu-auth:active {
+  transform: translateY(1px);
 }
 
 .zhihu-auth:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
+  outline: 2px solid #b94a3b;
+  outline-offset: 3px;
+}
+
+/* 已登录：转为低调的描边样式，避免抢视线 */
+.zhihu-auth[data-state="on"] {
+  background: transparent;
+  color: #4c6b56;
+  border-color: rgba(76, 107, 86, 0.42);
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.zhihu-auth[data-state="on"]:hover {
+  background: rgba(76, 107, 86, 0.08);
+  box-shadow: none;
 }
 
 .zhihu-auth-dot {
@@ -6949,13 +6971,109 @@ body.is-modal-open {
   height: 6px;
   border-radius: 50%;
   background: currentColor;
-  opacity: 0.45;
+  opacity: 0.55;
 }
 
 .zhihu-auth-dot[data-state="on"] {
   opacity: 1;
   background: #4c9a6a;
-  box-shadow: 0 0 0 3px rgba(76, 154, 106, 0.18);
+  box-shadow: 0 0 0 3px rgba(76, 154, 106, 0.2);
+}
+
+/* 首屏登录引导卡：不自动跳转，把「登录能换来什么」摆明 */
+.zhihu-login-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 0 0 18px;
+  padding: 16px 20px;
+  border: 1px solid rgba(185, 74, 59, 0.26);
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fdf7ee 0%, #faf1e4 100%);
+  box-shadow: 0 1px 2px rgba(122, 90, 56, 0.06);
+}
+
+.zhihu-login-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-right: 18px;
+}
+
+.zhihu-login-title {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #3a3228;
+}
+
+.zhihu-login-sub {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: #6b6153;
+}
+
+.zhihu-login-cta {
+  flex: 0 0 auto;
+  padding: 10px 20px;
+  border: none;
+  border-radius: 999px;
+  background: #b94a3b;
+  color: #fdfaf3;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(120, 46, 36, 0.24);
+  transition: background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.zhihu-login-cta:hover {
+  background: #a63f31;
+  box-shadow: 0 2px 8px rgba(120, 46, 36, 0.32);
+}
+
+.zhihu-login-cta:focus-visible {
+  outline: 2px solid #b94a3b;
+  outline-offset: 3px;
+}
+
+.zhihu-login-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #9a9080;
+  font-family: inherit;
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.zhihu-login-close:hover {
+  background: rgba(58, 50, 40, 0.08);
+  color: #3a3228;
+}
+
+@media (max-width: 720px) {
+  .zhihu-login-card {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .zhihu-login-cta {
+    width: 100%;
+  }
 }
 
 .zhihu-auth-banner {
