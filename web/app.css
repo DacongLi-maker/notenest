@@ -3309,12 +3309,59 @@ body {
 }
 
 .ai-desk-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   padding: 15px 18px;
   border-bottom: 1px solid var(--line);
   font-family: var(--serif);
   font-size: 13px;
   letter-spacing: 0.14em;
   color: var(--ink);
+}
+
+/* 展开 / 收起创作对话的箭头 */
+.ai-desk-expand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.ai-desk-expand svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.22s ease;
+}
+
+.ai-desk-expand:hover {
+  background: rgba(185, 74, 59, 0.07);
+  border-color: rgba(185, 74, 59, 0.35);
+  color: var(--cinnabar);
+}
+
+.ai-desk-expand:focus-visible {
+  outline: 2px solid var(--cinnabar);
+  outline-offset: 2px;
+}
+
+/* 展开态：箭头转 180 度并提示「收起」 */
+.ai-desk-expand[aria-pressed="true"] svg {
+  transform: rotate(180deg);
 }
 
 .ai-desk-body {
@@ -7283,4 +7330,118 @@ body.is-modal-open {
 .topic-advice-row .topic-advice-button:hover {
   background: rgba(185, 74, 59, 0.07);
   border-color: var(--cinnabar);
+}
+
+
+/* ===== 创作对话展开态 ===== */
+/* 展开后：便利贴与录入区收起，对话独占右栏，只保留对话本身 */
+.fragments-view.is-desk-expanded .compose,
+.fragments-view.is-desk-expanded .fragments-left {
+  display: none;
+}
+
+.fragments-view.is-desk-expanded .fragments-columns {
+  grid-template-columns: 1fr;
+  padding-left: 40px;
+  padding-right: 40px;
+}
+
+.fragments-view.is-desk-expanded .fragments-right {
+  position: static;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
+
+.fragments-view.is-desk-expanded .ai-desk {
+  min-height: calc(100vh - 190px);
+}
+
+.fragments-view.is-desk-expanded .ai-desk-body {
+  flex: 1 1 auto;
+}
+
+/* 窄屏下展开：直接铺满 */
+@media (max-width: 900px) {
+  .fragments-view.is-desk-expanded .fragments-columns {
+    display: block;
+  }
+
+  .fragments-view.is-desk-expanded .ai-desk {
+    min-height: calc(100vh - 140px);
+  }
+}
+
+
+/* ===== 展开态下的对话排版 =====
+   空间变大后，头像放大以强化「有个读者陪在旁边」的感觉，
+   气泡也放宽，避免长段落被挤成窄条 */
+.fragments-view.is-desk-expanded .desk-avatar {
+  flex: 0 0 68px;
+  width: 68px;
+  height: 68px;
+}
+
+.fragments-view.is-desk-expanded .desk-row {
+  gap: 14px;
+  padding: 6px 4px;
+}
+
+.fragments-view.is-desk-expanded .desk-bubble {
+  max-width: min(86%, 900px);
+  padding: 15px 20px;
+  font-size: 14.5px;
+  line-height: 1.9;
+}
+
+.fragments-view.is-desk-expanded .desk-empty .desk-bubble {
+  max-width: min(80%, 760px);
+  font-size: 14.5px;
+  line-height: 1.9;
+}
+
+.fragments-view.is-desk-expanded .ai-desk-head {
+  padding: 16px 22px;
+  font-size: 13.5px;
+}
+
+.fragments-view.is-desk-expanded .desk-input-row {
+  padding: 14px 20px;
+}
+
+.fragments-view.is-desk-expanded .desk-input {
+  padding: 11px 14px;
+  font-size: 14px;
+}
+
+
+/* 展开态：空对话时把提示垂直居中，避免整屏一大片空白 */
+.fragments-view.is-desk-expanded .ai-desk-body:has(.desk-empty) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fragments-view.is-desk-expanded .desk-empty {
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 16px;
+  max-width: 560px;
+  padding: 0 24px;
+}
+
+.fragments-view.is-desk-expanded .desk-empty .desk-avatar {
+  width: 88px;
+  height: 88px;
+  flex: 0 0 88px;
+}
+
+.fragments-view.is-desk-expanded .desk-empty .desk-bubble {
+  max-width: 100%;
+  margin: 0;
+  border-radius: 12px;
+  background: transparent;
+  border: none;
+  text-align: center;
 }

@@ -158,9 +158,14 @@
           </section>
 
           <!-- AI 创作对话框：这一步只搭外壳，内部先放占位 -->
-          <section class="ai-desk" aria-label="创作对话">
+          <section class="ai-desk" id="aiDesk" aria-label="创作对话">
             <header class="ai-desk-head">
               <span class="ai-desk-title">创作对话</span>
+              <button type="button" class="ai-desk-expand" id="deskExpand" title="展开创作对话，占满右侧" aria-label="展开创作对话" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M6 15l6-6 6 6" />
+                </svg>
+              </button>
             </header>
 
             <div class="ai-desk-body" id="deskBody"></div>

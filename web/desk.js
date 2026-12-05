@@ -13,6 +13,70 @@ const deskInputEl = document.getElementById('deskInput');
 const deskSendEl = document.getElementById('deskSend');
 const deskGoCreateEl = document.getElementById('deskGoCreate');
 
+// 展开 / 收起创作对话
+const deskExpandEl = document.getElementById('deskExpand');
+const fragmentsViewEl = document.getElementById('fragmentsView');
+const DESK_EXPAND_KEY = 'notenest.desk.expanded';
+
+function setDeskExpanded(expanded) {
+  if (!fragmentsViewEl || !deskExpandEl) {
+    return;
+  }
+
+  fragmentsViewEl.classList.toggle('is-desk-expanded', expanded);
+  deskExpandEl.setAttribute('aria-pressed', expanded ? 'true' : 'false');
+  deskExpandEl.title = expanded ? '收起，回到素材列表' : '展开创作对话，占满右侧';
+  deskExpandEl.setAttribute('aria-label', deskExpandEl.title);
+
+  try {
+    sessionStorage.setItem(DESK_EXPAND_KEY, expanded ? '1' : '0');
+  } catch (error) {
+    // 隐私模式写不进去，不影响功能
+  }
+
+  // 空态提示的措辞依赖「是否展开」，所以切换后要重绘一次
+  if (typeof renderDeskChat === 'function') {
+    renderDeskChat();
+  }
+
+  // 展开后把视线带到对话框
+  if (expanded && deskBodyEl) {
+    requestAnimationFrame(function () {
+      deskBodyEl.scrollTop = deskBodyEl.scrollHeight;
+    });
+  }
+
+  if (deskInputEl && expanded) {
+    deskInputEl.focus();
+  }
+}
+
+if (deskExpandEl) {
+  deskExpandEl.addEventListener('click', function () {
+    const nowExpanded = !(fragmentsViewEl && fragmentsViewEl.classList.contains('is-desk-expanded'));
+    setDeskExpanded(nowExpanded);
+  });
+}
+
+// 记住上次的展开状态；按 Esc 也能收起
+try {
+  if (sessionStorage.getItem(DESK_EXPAND_KEY) === '1') {
+    setDeskExpanded(true);
+  }
+} catch (error) {
+  /* 忽略 */
+}
+
+document.addEventListener('keydown', function (event) {
+  if (event.key !== 'Escape') {
+    return;
+  }
+  if (fragmentsViewEl && fragmentsViewEl.classList.contains('is-desk-expanded') &&
+      !document.body.classList.contains('is-modal-open')) {
+    setDeskExpanded(false);
+  }
+});
+
 function renderDeskChat() {
   if (!deskBodyEl) {
     return;
@@ -32,7 +96,12 @@ function renderDeskChat() {
 
     const bubbleEl = document.createElement('p');
     bubbleEl.className = 'desk-bubble';
-    bubbleEl.textContent = '点左边任意盒子上方的「给点创作建议」，我们从那一盒素材聊起。';
+    // 展开态下左栏已隐藏，不能再说「点左边」
+    var expandedNow = document.getElementById('fragmentsView') &&
+      document.getElementById('fragmentsView').classList.contains('is-desk-expanded');
+    bubbleEl.textContent = expandedNow
+      ? '先收起对话（点右上角箭头），在左边盒子上点「给点创作建议」，我们再从那一盒素材聊起。'
+      : '点左边任意盒子上方的「给点创作建议」，我们从那一盒素材聊起。';
     emptyEl.appendChild(bubbleEl);
 
     deskBodyEl.appendChild(emptyEl);
