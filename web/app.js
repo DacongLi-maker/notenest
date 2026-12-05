@@ -194,27 +194,34 @@ function buildResult(kind, hits) {
   if (confidence > 1) {
     confidence = 1;
   }
-  if (confidence < 0.5) {
-    return { kind: 'undecided', confidence: confidence };
+
+  // 只要命中关键词就给出类别，不再因为「只命中一个」而退回未定。
+  // 原来单命中只有 0.3 < 0.5，会全部落进「待确认」；
+  // 而分类本来就允许多问一次 AI 校正，没必要在本地就先放弃。
+  if (confidence <= 0) {
+    return { kind: 'undecided', confidence: 0 };
   }
+
   return { kind: kind, confidence: confidence };
 }
 
-// 优先级从上到下：疑问 → 观点 → 经历 → 事实 → 未定
+// 优先级：疑问 → 经历 → 观点 → 事实
+// 经历提到前面，是因为「我爸/我朋友」这类第一人称叙事信号比「不是」更可靠，
+// 「不是」在叙述句里到处都是，放前面会把经历误判成观点。
 function classifyTextByKeywords(content) {
   let hits = countKeywordHits(content, QUESTION_KEYWORDS);
   if (hits > 0) {
     return buildResult('question', hits);
   }
 
-  hits = countKeywordHits(content, OPINION_KEYWORDS);
-  if (hits > 0) {
-    return buildResult('opinion', hits);
-  }
-
   hits = countKeywordHits(content, EXPERIENCE_KEYWORDS);
   if (hits > 0) {
     return buildResult('experience', hits);
+  }
+
+  hits = countKeywordHits(content, OPINION_KEYWORDS);
+  if (hits > 0) {
+    return buildResult('opinion', hits);
   }
 
   hits = countKeywordHits(content, FACT_KEYWORDS);
@@ -245,7 +252,33 @@ function classifyByRules(text, note) {
     }
   }
 
-  return { kind: 'undecided', confidence: 0, source: 'none' };
+  // 四组关键词都没命中：按句式给一个保底归属，不让它卡在「待确认」。
+  // 判断依据很粗但方向对：在讲故事→经历，在陈述可核信息→事实，其余→观点。
+  const fallback = guessKindByShape(content);
+  return { kind: fallback, confidence: 0.2, source: 'shape' };
+}
+
+// 兜底：没有关键词可依时，按句子形态猜一个最可能的类别
+function guessKindByShape(text) {
+  const t = String(text || '');
+
+  // 问句
+  if (/[?？]\s*$/.test(t) || /^(为什么|怎么|如何|是否|能不能)/.test(t)) {
+    return 'question';
+  }
+
+  // 第一人称叙述 / 讲别人的事 → 经历
+  if (/(我|我们|朋友|同事|亲戚|家人|同学)/.test(t) && t.length >= 12) {
+    return 'experience';
+  }
+
+  // 有明显的数据、时间、机构 → 事实
+  if (/(\d+\s*(年|月|日|岁|万|亿|%|个|次))|(数据显示|统计|调查|报告)/.test(t)) {
+    return 'fact';
+  }
+
+  // 其余当作观点（用户存下来的多半是有态度的话）
+  return 'opinion';
 }
 
 // ===== 主题分组 =====
