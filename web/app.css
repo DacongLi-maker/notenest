@@ -8508,3 +8508,22 @@ body.is-modal-open {
 @media (prefers-reduced-motion: reduce) {
   .ks-fig-arm { animation: none !important; }
 }
+
+/* 设置面板里的「重新识别全部分类」按钮 */
+.settings-recheck {
+  margin-top: 12px;
+  padding: 7px 14px;
+  border: 1px solid rgba(201, 162, 74, 0.32);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-soft, #6b5b45);
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color .2s ease, color .2s ease, background-color .2s ease;
+}
+
+.settings-recheck:hover {
+  border-color: rgba(201, 162, 74, 0.72);
+  color: var(--ink, #2a2018);
+  background: rgba(201, 162, 74, 0.1);
+}

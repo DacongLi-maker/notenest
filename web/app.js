@@ -6,26 +6,230 @@
 // 约束保持不变：AI 不代写正文、不判观点对错。
 // ============================================================
 
-// ===== 关键词常量（以后想调整分类规则，改这里就行）=====
-const QUESTION_KEYWORDS = [
-  '为什么', '怎么', '如何', '是不是', '有没有', '吗', '呢', '？', '?'
-];
+// ===== 分类信号（以后想调整分类规则，改这里就行）=====
+// 为什么不再用「关键词命中就定类」：
+// 中文里的「我」「年」「不」到处都是，单字命中会把经历判成事实（「去年被裁」撞上「年」），
+// 也会把事实判成观点（「议员读错名字」一个关键词都没撞上，只能落到默认值）。
+// 现在改成：四类各自累计信号分，取最高分。
+const KIND_SIGNALS = {
+  question: [
+    { re: /[?？]\s*$/, w: 6 },
+    { re: /(吗|呢|么)\s*[。.!！]?\s*$/, w: 5 },
+    { re: /^(为什么|为何|怎么|怎样|如何|是否|能不能|要不要|该不该|多少|哪些|哪个|哪种|谁|什么时候|多久|有没有|算不算)/, w: 5 },
+    { re: /(该不该|要不要|能不能|是不是|有没有|算不算|值不值|对不对|好不好)/, w: 4 },
+    { re: /(多少|多久|多大|多高|多长|多快)/, w: 3 },
+    // 「有多少 / 占多少 / 值多少」是完整的疑问结构，
+    // 「多少」单独一个词只是疑问成分，容易被「是泡沫」这类定性词压过去。
+    { re: /(有多少|占多少|值多少|剩多少|涨多少|跌多少|差多少|是多少)/, w: 5 },
+    { re: /(到底|究竟)/, w: 2 },
+    // 反问不是「求解」，是「表态」。问号在这里是语气，不是疑问。
+    // 权重必须大于上面问号的 +6，才能把反问从 question 里拉出来。
+    { re: /(有什么资格|凭什么|轮不到|难道|岂能|岂不|不配|算什么|谁给你的|也配|有什么好|何必|怎配|敢来)/, w: -8 }
+  ],
+  experience: [
+    // 个人化的时间标记（区别于「2024 年」这种客观日期）
+    { re: /(那年|当时|当年|大学时|大学期间|大学那会|高中时|高中那会|小学时|小时候|那阵子|那会)/, w: 4 },
+    // 讲一件具体发生过的往事，是最强的经历标记
+    { re: /(有一次|有一回|那天|那次|上次|上回|记得有|我记得|那时候)/, w: 5 },
+    // 事件的收束：讲完了。这是叙事，不是判断
+    { re: /(最后|后来|结果|终于|随后|然后)[^。！？]{0,10}(了|解决|搞定了|好了|成了)/, w: 3 },
+    // 「我 + 动作」：比单看一个「我」可靠得多
+    { re: /(我|我们|咱|咱们)[^，。；]{0,6}(去|来|看|听|吃|住|待|做|干|遇|经历|试|买|攒|熬|陪|见|读|学|跑|走|打|聊|问|写|存|记|搬|换|辞|赚|花|省|带|教|帮)/, w: 4 },
+    // 明显的自述口吻
+    { re: /(让我|使我|我才知道|我这才|对我来说|我当时|我那会|我一眼|我当时就想)/, w: 3 },
+    // 弱时间标记：单独出现不足以说明是亲历
+    { re: /(去年|前年|昨天|前天|那天|上半年|下半年)/, w: 2 },
+    // 亲历性强的处境词
+    { re: /(被裁|被辞|搬家|生病|住院|怀孕|生孩子|结婚|离婚|高考|考研|面试|入职|离职|加班)/, w: 3 },
+    // 假设句里的「辞职 / 生病」不是亲历，扣回来
+    { re: /(当你|当你想|如果你|假如你|要是你|万一你|换成是你|换成我)/, w: -4 }
+  ],
+  fact: [
+    { re: /\d+(\.\d+)?\s*(年|月|日|号|岁|万|亿|%|％|个|次|人|元|块|倍|成|小时|分钟|天|周|公里|米)/, w: 5, cap: 3 },
+    { re: /(据|根据|报告|统计|数据显示|调查|研究|白皮书|财报|官方)/, w: 4 },
+    // 公共事件动词：双字以上，歧义小
+    { re: /(获得|夺得|赢得|拿下|击败|打破|创造|刷新|当选|上任|出生|去世|成立|推出|上线|发布|宣布|表示|指出|承认|否认|要求|批评|警告|质询|回应|提问|发言|演讲|访问|会面|签署|达成|合作|收购|投资|涨价|降价|罚款|起诉|判决|道歉|同意|拒绝|通过|否决|辞职|跳槽|毕业|入学|结婚|离婚|生病|住院|发生|出现|突破|超过|下降|增长|减少)/, w: 3 },
+    // 动作 + 结果补语：「念不对」「说成」「读作」
+    { re: /(念|读|说|写|叫|翻)(不对|错了|错|成|作|成了|不出来|不准)/, w: 5 },
+    // 「他 / 机构 + 做了某事」：第三人称陈述
+    { re: /(^|[，。；、！？\s])(他|她|它|他们|她们|对方|此人|该|某)[^，。；]{0,10}(了|过)/, w: 3 },
+    // 第三人称记号（弱）
+    { re: /(^|[，。；、！？\s])(他|她|它|他们|她们)/, w: 1 },
+    { re: /[一二三四五六七八九十百千万亿两]+\s*(年|月|日|岁|万|亿|个|次|人|元|块|倍|成|小时|分钟|天|周)/, w: 3 },
+    // 转述：「某人在某场合说了什么」是可核实的事件。
+    // 即使被转述的内容是预测，这也只是「他说过这话」的记录，不是我们的判断。
+    { re: /(说|表示|称|宣布|指出|透露|强调|回应|承认|官宣|公告|声明)[，,：:、]/, w: 4 },
+    // 同一个动词，后面不加标点也成立：「黄仁勋表示AI没有泡沫」
+    { re: /(表示|宣布|指出|透露|强调|声称|直言|坦言)/, w: 3 },
+    { re: /(得过|拿过|赢过|输过|当过|做过|念过|去过|见过)/, w: 2 },
+    // 「多次 / 首次 / 连续」是可核实的次数；「很多 / 有些 / 一些」不是——
+    // 它们是模糊量词，任何论断句都能带上，算作事实信号会把观点拖进事实格。
+    { re: /(多次|数次|屡次|首次|第一次|连续|再度|累计|共计|总计)/, w: 2 }
+  ],
+  opinion: [
+    { re: /(我觉得|我认为|在我看来|依我看|个人认为|私以为|我一直觉得|要我说)/, w: 6 },
+    { re: /(才是|不如|更重要|最重要的是|最好是|关键在于|本质上|意味着|反映出|说白了|归根结底|与其|宁可)/, w: 4 },
+    { re: /(应该|必须|不该|不应该|根本|其实|显然|未必|值得|毫无|绝不|永远|一定|肯定|只能|未免)/, w: 3 },
+    { re: /(是对的|是错的|不好|很好|更好|最好|太好|好多了|好一点|好一些|强一点|可怕|可悲|荒唐|离谱|可笑|合理|重要|没意义|有意义|没用|有用|靠谱|不靠谱|眼高手低|厉害|优秀|糟糕|垃圾|太不)/, w: 3 },
+    // 「很强 / 特别好 / 太差」这类程度副词 + 评价词
+    { re: /(很|太|更|挺|特别|非常|相当|极其)(强|弱|好|差|棒|烂|厉害|糟糕|重要|靠谱|离谱|过分)/, w: 3 },
+    // 「不是 A，而是 B」是典型的立场句式
+    { re: /不是[^。！？]{1,20}(而是|，是|,是)/, w: 4 },
+    { re: /(尽量|最好|建议|宁愿|少买|多买|别买)/, w: 2 },
+    // 比较句几乎都是评价
+    { re: /比[^，。]{1,10}(好|差|强|弱|快|慢|多|少|高|低)/, w: 4 },
+    // 转折 / 递进式评价：「效率反而更高」
+    { re: /(反而|反倒|越[^，。]{1,8}越)/, w: 3 },
+    // 让步句：有「虽然/哪怕/即使…但/却/还是」，就是在权衡之后下判断。
+    // 这是句法结构，不是某个词的问题——凡是带着让步转折的句子，一定含立场。
+    { re: /(虽然|尽管|即使|即便|哪怕|纵然)[^。！？]{0,24}(但|却|也|还是|仍然|依然|照样)/, w: 6 },
+    { re: /(但|可是|然而|不过)[^。！？]{0,16}(还是|仍然|依然|更|才)/, w: 5 },
+    // 论断句的三类主要形态。它们语法上都像陈述句，
+    // 但都没有唯一答案，属于「要人来判断」的话，不是可核实的事实。
+    // ① 预测：还没发生，无法核实
+    { re: /(会有|将会|会长|会成|会成为|会得到|会带来|能带来|能提升|能减少|能解决|一定能|势必|终将|迟早|早晚|未来会|以后会)/, w: 5 },
+    { re: /会(取代|超过|成为|消失|出现|带来|改变|影响|涨|跌|增加|减少|被|让|使)/, w: 4 },
+    // ② 归因：把两件事连成因果，是解释，不是记录
+    { re: /(是[^，。]{2,16}的结果|是[^，。]{2,16}的产物|的结果|的产物|导致|造成了|源于|归因于|是因为|正是因为|之所以)/, w: 4 },
+    // ③ 泛论：说的是「一类事」，不是「一件具体的事」
+    { re: /对[^，。]{1,14}有[^，。]{0,4}(帮助|好处|影响|伤害|意义)/, w: 4 },
+    { re: /(有利于|有助于|意义重大|含金量|更有价值|更能|更容易|更值得|才算|才能)/, w: 4 },
+    // 推断：把现象解释成结论，是判断不是记录
+    { re: /(说明|表明|可见|证明了|意味着|反映出)/, w: 3 },
+    // 「推动了 / 促进了」这类功过归因
+    { re: /(推动了|促进了|带动了|加速了|奠定了)/, w: 3 },
+    // 泛指型的格言：说话的对象是「所有人/谁都」，不是在陈述某件具体的事
+    { re: /(的人|人人|所有人|大多数人|谁都|每个[^，。]{0,4}都|都[^，。]{0,8}都)/, w: 2 },
+    // 反问句：用问的形式下判断，本质是观点
+    { re: /(有什么资格|凭什么|轮不到|难道|岂能|岂不|不配|算什么|谁给你的|也配|有什么好|何必|怎配|敢来)/, w: 7 },
+    // 情绪宣泄 / 赌气式表态：「搅吧，你们就搅吧」「大不了…」「老子…」
+    { re: /(吧[，,][^。！？]{0,8}就[^。！？]{0,6}吧)/, w: 5 },
+    { re: /(老子|大不了|豁出去|爱咋咋|管他|反正|随便|谁怕谁|一起跳|陪你们)/, w: 4 },
+    // 责任 / 担当式自辩：「在我肩上担着」「轮不到你说」
+    { re: /(肩上|担着|扛着|兜底|买单|陪葬|生死)/, w: 3 },
+    // 比喻 / 定性标签：「A 是 B」里的 B 如果是这类词，就是在给评价，不是陈述事实
+    { re: /(紫薇星|定海神针|希望|天才|骄傲|传奇|神话|灵魂|核心|支柱|基石|天花板|顶流|英雄|救世主|罪人|笑话|悲剧|败笔|奇迹|标杆|榜样|王牌|未来|答案|毒瘤|毒药|良药|清流|异类|怪物)/, w: 4 },
+    // 「A 是 B」的判断句：没有动作、没有数字时，这是在给事物定性
+    { re: /[^，。；！？]{1,12}(就)?是[^，。；！？]{1,14}[。！？]?$/, w: 2 },
+    // 「这本身就是泡沫 / 无非是 / 不过是」——定性，不是陈述
+    { re: /(是|就是|全是|都是|本身就是|本质就是|无非是|不过是|说到底就是)[^，。]{0,8}(泡沫|骗局|笑话|泡沫经济|击鼓传花)/, w: 5 },
+  ]
+};
 
-const EXPERIENCE_KEYWORDS = [
-  '我', '当时', '那年', '我们', '亲身', '经历', '记得', '遇到过', '待过'
-];
-
-const OPINION_KEYWORDS = [
-  '其实', '应该', '根本', '本质', '问题在于', '不是', '而是', '认为',
-  '关键是', '显然', '未必'
-];
-
-const FACT_KEYWORDS = [
-  '得过', '拿过', '获得', '曾经', '历史上', '数据显示', '根据', '统计',
-  '年', '届', '第一', '纪录'
-];
+// 分数相同时的取舍顺序
+const KIND_PRIORITY = ['question', 'experience', 'fact', 'opinion'];
 
 const CONFIDENCE_STEP = 0.3;
+
+// 分类器版本。改过判定规则就把这个数 +1，
+// 加载时会把「旧版本分的、且用户没手动改过」的碎片重判一次。
+// 否则修复前存进去的错误类别会永久留在盒子里。
+const CLASSIFIER_VERSION = 5;
+
+// ===== 结构性判定：疑问句 =====
+// 为什么单独判，而不是跟别的类一起打分：
+// 中文的疑问句由语法标记决定（问号、疑问词），不由「有没有评价词」决定。
+// 一旦放进打分池，就会出现「英伟达的市值有多少是泡沫」这种句子——
+// 「多少」的分数被「泡沫」的分数压过去，于是疑问被判成观点。
+// 所以疑问必须先判、且判完就返回，不参与后面的比较。
+// 句尾的疑问标记：问号，或「吗 / 呢 / 么」
+const QUESTION_END_RE = /([?？]|吗|呢|么)\s*[。.!！]?\s*$/;
+
+// 明确的疑问词。只收不会歧义的：像单独的「什么」「几」在陈述句里到处都有，
+// 会误伤「什么都想要」「几个人一起」，所以不收，只收「什么时候」「是什么」这类固定搭配。
+const INTERROGATIVE_WORDS = [
+  '多少', '多大', '多久', '多高', '多长', '多快', '多远', '多重',
+  '为什么', '为何', '怎么', '怎样', '如何',
+  '是否', '是不是', '有没有', '能不能', '可不可以', '会不会',
+  '要不要', '该不该', '值不值', '对不对', '好不好', '算不算', '行不行',
+  '哪些', '哪个', '哪种', '哪儿', '哪里',
+  '什么时候', '什么样', '是什么', '叫什么', '什么意思', '什么地方', '什么原因',
+  '谁'
+];
+
+const INTERROGATIVE_RE = new RegExp(INTERROGATIVE_WORDS.join('|'));
+
+// 明确的主观标记。字面就写明了「这是我的看法」，
+// 后面接什么都不能改变它是观点——这类句子不该交给模型去赌。
+const SUBJECTIVE_MARK_RE = /(我认为|我觉得|在我看来|依我看|个人认为|私以为|我一直觉得|要我说|在我看来|本人认为)/;
+
+// 疑问词出现在这些框架里，整句不是提问，而是在说「无论怎样」或「不在乎」：
+//   「我不管你怎么想」「无论结果如何都要试」「想怎么做就怎么做」「怎么办都行」
+// 这类句子含疑问词，但语法上是让步/无条件/无所谓，不是在求答案。
+// 另外，「怎么…都…」「怎么…也…」是让步，不是提问：
+//   「怎么修都修不对」「怎么说都不听」「怎么弄也不行」
+// 这类结构里「怎么」等于「无论怎么」，后面一定跟着「都/也」。
+const NON_QUESTION_FRAME_RE = /(不管|无论|不论|任凭|不关心|不在乎|无所谓|随便|都行|都可以|都成|都无所谓|不信|想[^。！？]{0,6}就|爱[^。！？]{0,6}就|怎么[^。！？]{0,8}(都|也)|怎样[^。！？]{0,8}(都|也)|如何[^。！？]{0,8}(都|也))/;
+
+// 反问：有问的形式，但本质是表态（「你有什么资格来质询我？」）
+const RHETORICAL_RE = /(有什么资格|凭什么|轮不到|难道|岂能|岂不|不配|算什么|谁给你的|也配|有什么好|何必|怎配|敢来|何尝|岂敢|还用得着)/;
+
+// 没有问号时，表明整句其实是在陈述的说法
+// 「我不知道为什么…」「什么时候来不好说」——疑问词被陈述句包着
+const STATEMENT_TAIL_RE = /(我不知道|不清楚|说不清|不好说|谁知道|我早就说|我说过|我猜|我估计|很难说|不好判断)/;
+
+// 疑问词被动词带着，构成从句，不是提问：
+// 「我一眼就看出哪个是我女儿」里的「哪个」是宾语从句，整句在讲一件事。
+const EMBEDDED_CLAUSE_RE = /(看出|看出|知道|明白|发现|认出|判断|决定|猜|记得|忘了|搞不清|不确定)[^。！？]{0,12}(哪个|哪些|什么|谁|多少|怎么|为什么|哪儿|哪里|什么时候)/;
+
+// 返回 'question' | 'rhetorical' | ''
+// 返回值：
+//   'question'      硬疑问——有问号/吗/呢，语法上没有别的解释
+//   'question-soft' 软疑问——只靠疑问词判出来的，可能是从句或固定说法
+//   'rhetorical'    反问——像在问，其实在表态
+//   ''              不是疑问
+function detectQuestion(text) {
+  const t = String(text || '').trim();
+  if (!t) {
+    return '';
+  }
+
+  const hasMark = QUESTION_END_RE.test(t);
+  const rhetorical = RHETORICAL_RE.test(t);
+
+  // 有问号 / 吗 / 呢：这就是在问，除非是反问。
+  // 这是唯一的「硬」判据，后面的结论也最可靠。
+  if (hasMark) {
+    return rhetorical ? 'rhetorical' : 'question';
+  }
+
+  // 没有问号，只能看疑问词——但疑问词到处都是，必须逐层排除。
+  if (!INTERROGATIVE_RE.test(t)) {
+    return '';
+  }
+
+  if (rhetorical) {
+    return 'rhetorical';
+  }
+
+  // 疑问词在让步 / 无所谓 / 无条件的框架里，不是提问
+  if (NON_QUESTION_FRAME_RE.test(t)) {
+    return '';
+  }
+
+  // 「我不知道为什么…」「什么时候来不好说」这类是陈述，不是提问
+  if (STATEMENT_TAIL_RE.test(t)) {
+    return '';
+  }
+
+  // 疑问词被动词管着，是从句，不是提问
+  if (EMBEDDED_CLAUSE_RE.test(t)) {
+    return '';
+  }
+
+  // 疑问词可能只是嵌在从句里，整句其实在讲自己的事。
+  // 判据是收尾那个分句——如果是「我早就说过了」这种第一人称自述，
+  // 整句就是陈述；如果是「才算有安全感」这种补语，整句仍然是在问。
+  const clauses = t.split(/[，,；;：:]/).filter(function (part) {
+    return part.trim().length > 0;
+  });
+  const lastClause = clauses.length ? clauses[clauses.length - 1] : t;
+  if (/(我|我们)[^，。]{0,8}(了|过)/.test(lastClause)) {
+    return '';
+  }
+
+  return 'question-soft';
+}
 
 const ALLOWED_KINDS = ['question', 'experience', 'fact', 'opinion', 'undecided'];
 
@@ -65,7 +269,36 @@ function loadFragments() {
   try {
     const raw = localStorage.getItem(STORAGE_FRAGMENTS);
     const list = raw ? JSON.parse(raw) : [];
-    return Array.isArray(list) ? list : [];
+    if (!Array.isArray(list)) {
+      return [];
+    }
+
+    // 补齐 id：历史数据或异常导入可能缺 id，
+    // 缺 id 会让「删除一条」变成「删掉所有同样缺 id 的」，必须在这里补上。
+    const used = {};
+    let repaired = false;
+
+    list.forEach(function (fragment) {
+      if (!fragment || typeof fragment !== 'object') {
+        return;
+      }
+      const id = fragment.id;
+      if (id === undefined || id === null || id === '' || used[String(id)]) {
+        fragment.id = newId();
+        repaired = true;
+      }
+      used[String(fragment.id)] = true;
+    });
+
+    if (repaired) {
+      try {
+        localStorage.setItem(STORAGE_FRAGMENTS, JSON.stringify(list));
+      } catch (error) {
+        /* 存不进去也不影响本次使用 */
+      }
+    }
+
+    return list;
   } catch (error) {
     return [];
   }
@@ -178,58 +411,94 @@ async function readRateLimitMessage(response) {
   return '今天体验额度已用完，明天再来';
 }
 
-// ===== 本地关键词分类（AI 失败 / 没填 key 时的兜底）=====
-function countKeywordHits(text, keywords) {
-  let hits = 0;
-  keywords.forEach(function (keyword) {
-    if (text.indexOf(keyword) !== -1) {
-      hits = hits + 1;
+// ===== 本地规则分类（AI 失败 / 没填 key 时的兜底）=====
+
+function countSignals(text, rules) {
+  let score = 0;
+
+  rules.forEach(function (rule) {
+    const matches = text.match(new RegExp(rule.re.source, 'g'));
+    if (!matches) {
+      return;
+    }
+    // 同一个信号出现多次就多算几分（默认封顶 2 次）。
+    // 「三年」「三成」两个数据应该算两次，但「上海」「一起」「出来」
+    // 这种单字巧合不能无限累加，所以每条规则可以自己定 cap。
+    const cap = rule.cap || 2;
+    score = score + Math.min(matches.length, cap) * rule.w;
+  });
+
+  return score;
+}
+
+// 给四类分别打分。附注权重 0.8：它是用户自己的话，能点明这条素材的用途，
+// 但一句随口的感慨不该盖过正文里清楚的事实。
+function scoreKinds(text, note) {
+  const main = String(text || '');
+  const extra = String(note || '');
+  // 只给这三类打分。疑问由 detectQuestion() 单独判，不参与比分数——
+  // 一旦让它进池子，「…有多少水分，我早就说过了」会因为「有多少」得 8 分被判成提问。
+  const scores = { experience: 0, fact: 0, opinion: 0 };
+
+  Object.keys(scores).forEach(function (kind) {
+    scores[kind] = countSignals(main, KIND_SIGNALS[kind]);
+    if (extra) {
+      scores[kind] = scores[kind] + countSignals(extra, KIND_SIGNALS[kind]) * 0.8;
     }
   });
-  return hits;
-}
 
-function buildResult(kind, hits) {
-  let confidence = Math.round(hits * CONFIDENCE_STEP * 100) / 100;
-  if (confidence > 1) {
-    confidence = 1;
+  // 转述句：被转述的内容里可能带着预测、评价，但那不是说话人的立场，
+  // 而是别人说过的话——这时整句是「某人说了某事」这个可核实的事件。
+  // 不压的话，「黄仁勋说下一代芯片能带来5000亿收入」会因为「能带来」被判成观点。
+  const REPORTED_RE = /[^，。；]{1,12}(说|表示|称|宣布|指出|透露|强调|回应|承认|官宣|公告|声明)[，,：:、]|(表示|宣布|指出|透露|强调|声称|直言|坦言)/;
+  if (REPORTED_RE.test(main)) {
+    scores.opinion = scores.opinion * 0.3;
   }
 
-  // 只要命中关键词就给出类别，不再因为「只命中一个」而退回未定。
-  // 原来单命中只有 0.3 < 0.5，会全部落进「待确认」；
-  // 而分类本来就允许多问一次 AI 校正，没必要在本地就先放弃。
-  if (confidence <= 0) {
+  // 经历必须是「说话人自己的」。句子里明确写的是别人（他/她/他们），
+  // 又没有第一人称，那就不可能是经历——把经历分压下去。
+  // 不这么做，「他昨天去了北京」会因为有「昨天」被判成经历。
+  const selfRef = /(我|我们|咱|咱们)/.test(main) || /(我|我们|咱|咱们)/.test(extra);
+  const otherRef = /(^|[，。；、！？\s])(他|她|它|他们|她们|对方|此人)/.test(main);
+  if (otherRef && !selfRef) {
+    scores.experience = scores.experience * 0.15;
+  }
+
+  return scores;
+}
+
+function pickKind(scores) {
+  // 疑问不在这里判。
+  // 它由 detectQuestion() 这个语法门槛负责，判完直接返回，不进入比较。
+  // 这里再放一条「疑问分够高就判问题」会绕过门槛，
+  // 让「…有多少水分，我早就说过了」这种陈述被当成提问。
+  let best = 'undecided';
+  let bestScore = 0;
+
+  KIND_PRIORITY.forEach(function (kind) {
+    if (scores[kind] > bestScore) {
+      best = kind;
+      bestScore = scores[kind];
+    }
+  });
+
+  return { kind: best, score: bestScore };
+}
+
+function scoreToConfidence(score) {
+  const value = Math.round(score / 10 * 100) / 100;
+  if (value > 1) {
+    return 1;
+  }
+  return value < 0 ? 0 : value;
+}
+
+function classifyTextByKeywords(content) {
+  const picked = pickKind(scoreKinds(content, ''));
+  if (picked.kind === 'undecided') {
     return { kind: 'undecided', confidence: 0 };
   }
-
-  return { kind: kind, confidence: confidence };
-}
-
-// 优先级：疑问 → 经历 → 观点 → 事实
-// 经历提到前面，是因为「我爸/我朋友」这类第一人称叙事信号比「不是」更可靠，
-// 「不是」在叙述句里到处都是，放前面会把经历误判成观点。
-function classifyTextByKeywords(content) {
-  let hits = countKeywordHits(content, QUESTION_KEYWORDS);
-  if (hits > 0) {
-    return buildResult('question', hits);
-  }
-
-  hits = countKeywordHits(content, EXPERIENCE_KEYWORDS);
-  if (hits > 0) {
-    return buildResult('experience', hits);
-  }
-
-  hits = countKeywordHits(content, OPINION_KEYWORDS);
-  if (hits > 0) {
-    return buildResult('opinion', hits);
-  }
-
-  hits = countKeywordHits(content, FACT_KEYWORDS);
-  if (hits > 0) {
-    return buildResult('fact', hits);
-  }
-
-  return { kind: 'undecided', confidence: 0 };
+  return { kind: picked.kind, confidence: scoreToConfidence(picked.score) };
 }
 
 // 返回 { kind, confidence, source }
@@ -237,48 +506,75 @@ function classifyByRules(text, note) {
   const noteText = (note || '').trim();
   const content = (text || '').trim();
 
-  // 附注是用户自己的话，最能代表他的立场，优先用它判断
-  if (noteText) {
-    const noteResult = classifyTextByKeywords(noteText);
-    if (noteResult.kind !== 'undecided') {
-      return { kind: noteResult.kind, confidence: noteResult.confidence, source: 'note' };
-    }
+  if (!content && !noteText) {
+    return { kind: 'opinion', confidence: 0, source: 'shape' };
   }
 
-  if (content) {
-    const textResult = classifyTextByKeywords(content);
-    if (textResult.kind !== 'undecided') {
-      return { kind: textResult.kind, confidence: textResult.confidence, source: 'text' };
-    }
+  // 第一步：先判它是不是在问。
+  // 这一步在打分之前，而且判完就返回——疑问是语法问题，不该跟评价词比分数。
+  // 附注通常是「用户为什么存这句」的说明，不是那句提问本身，所以只拿正文判问句。
+  const asking = detectQuestion(content);
+
+  // 硬疑问（有问号/吗/呢）：语法上没有别的解释，锁死，不让 AI 改。
+  // 软疑问（只靠疑问词）：可能被固定说法误伤，不锁——留给 AI 复核。
+  if (asking === 'question') {
+    return { kind: 'question', confidence: 0.95, source: 'text', locked: true };
+  }
+  if (asking === 'question-soft') {
+    return { kind: 'question', confidence: 0.7, source: 'text', locked: false };
   }
 
-  // 四组关键词都没命中：按句式给一个保底归属，不让它卡在「待确认」。
-  // 判断依据很粗但方向对：在讲故事→经历，在陈述可核信息→事实，其余→观点。
-  const fallback = guessKindByShape(content);
+  // 明确的主观标记：这句话是谁的看法，已经写在字面上，不需要模型再判断。
+  // 打上 locked，后面就不允许 AI 推翻它。
+  if (SUBJECTIVE_MARK_RE.test(content)) {
+    return { kind: 'opinion', confidence: 0.95, source: 'text', locked: true };
+  }
+
+  // 反问（asking === 'rhetorical'）不需要特殊处理：
+  // 它本来就是按观点去竞争的，而疑问已经不在打分池里了。
+  const scores = scoreKinds(content, noteText);
+  const picked = pickKind(scores);
+
+  if (picked.kind !== 'undecided') {
+    const fromNote = noteText && countSignals(noteText, KIND_SIGNALS[picked.kind]) > 0;
+    return {
+      kind: picked.kind,
+      confidence: scoreToConfidence(picked.score),
+      source: fromNote ? 'note' : 'text'
+    };
+  }
+
+  // 四类信号都没撞上时的保底：
+  // 一句话如果没有问号、没有第一人称、也没有任何评价词，
+  // 它就是在陈述一件事——那是事实，不是观点。
+  // 「观点」必须是一个「有标记」的类别：你得说出好在哪、该怎样，才叫观点。
+  // 之前这里默认给 opinion，导致所有中性陈述都被倒进观点格。
+  const fallback = guessKindByShape(content || noteText);
   return { kind: fallback, confidence: 0.2, source: 'shape' };
 }
 
-// 兜底：没有关键词可依时，按句子形态猜一个最可能的类别
+// 兜底：信号都不足时，按句子形态猜一个最可能的类别
 function guessKindByShape(text) {
   const t = String(text || '');
 
-  // 问句
-  if (/[?？]\s*$/.test(t) || /^(为什么|怎么|如何|是否|能不能)/.test(t)) {
+  // 跟 classifyByRules 同一个门槛：先看是不是在问
+  const asking = detectQuestion(t);
+  if (asking === 'question' || asking === 'question-soft') {
     return 'question';
   }
 
-  // 第一人称叙述 / 讲别人的事 → 经历
-  if (/(我|我们|朋友|同事|亲戚|家人|同学)/.test(t) && t.length >= 12) {
+  const picked = pickKind(scoreKinds(t, ''));
+  if (picked.kind !== 'undecided' && picked.kind !== 'question') {
+    return picked.kind;
+  }
+
+  // 有明显的第一人称叙事 → 经历
+  if (/(我|我们|咱|咱们)/.test(t) && t.length >= 10) {
     return 'experience';
   }
 
-  // 有明显的数据、时间、机构 → 事实
-  if (/(\d+\s*(年|月|日|岁|万|亿|%|个|次))|(数据显示|统计|调查|报告)/.test(t)) {
-    return 'fact';
-  }
-
-  // 其余当作观点（用户存下来的多半是有态度的话）
-  return 'opinion';
+  // 其余：中性陈述，归事实。不归观点。
+  return 'fact';
 }
 
 // ===== 主题分组 =====
@@ -613,8 +909,7 @@ async function postDeepSeek(messages, maxTokens, timeoutMs, plainText) {
 // ----- 1. 给一条碎片分类 -----
 function buildClassifyPrompt(text, note) {
   return [
-    '请判断下面这条内容属于哪一类。',
-    '优先根据「用户附注」判断，因为那是用户自己的话；附注为空时，再根据「原文」判断。',
+    '把一条写作素材归入四类之一。四选一，没有「都不属于」。',
     '',
     '原文：',
     text || '（无）',
@@ -622,28 +917,98 @@ function buildClassifyPrompt(text, note) {
     '用户附注：',
     note || '（无）',
     '',
-    '可选类别（必须四选一，没有「都不属于」这个选项）：',
-    'question：问题，表达疑惑、不确定、想追问。例：「世青赛重要吗」',
-    'experience：经历，说话人自己的亲身经验、第一人称见闻。例：「我待过的县医院一周只开三天」',
-    'fact：事实，客观事实、数据、别人做过的事、历史事件，可以用来当论据，但不是说话人亲身经历。例：「方博得过世乒赛全满贯」',
-    'opinion：观点，表达判断、立场、评价。例：「世青赛有说服力」',
+    '━━ 先想一件事：这句话能不能被别人核实？ ━━',
     '',
-    '判断顺序（按这个顺序想，但只输出最终结果）：',
-    '1. 先看「用户附注」——那是用户自己的话，最能代表他的立场；',
-    '2. 附注里出现「我 / 我当时 / 我小时候 / 我见过」这类第一人称亲历，优先判 experience；',
-    '3. 附注在表达「好 / 不好 / 应该 / 更强 / 有意义」这类判断，判 opinion；',
-    '4. 附注在陈述可核实的客观信息（数据、时间、别人的事迹），判 fact；',
-    '5. 附注在发问或表达困惑，判 question；',
-    '6. 附注为空时，按同样的逻辑看原文。',
+    '这是全部分类的总判据。问自己：如果有人不信，我能不能拿出东西给他看？',
+    '能拿出来（查数据、翻记录、找当事人）→ fact',
+    '拿不出来，只能靠人去判断、去认同 → opinion',
     '',
-    '注意：内容只要表达了一个立场或评价，即使很短，也是 opinion；',
-    '只要是用户自己的亲身经历，即使包含事实成分，也优先 experience。',
-    '必须给出四类中的一个，不要因为不确定就回避。',
+    '━━ 四类 ━━',
     '',
-    '只返回 JSON，格式必须是：{"kind":"opinion","confidence":0.75}',
-    'kind 取值只能是 question / experience / fact / opinion 之一。',
-    'confidence 是 0 到 1 之间的小数，表示你的把握程度。',
-    '不要输出任何解释、不要用 Markdown 代码块。'
+    'fact：可以被第三方核实的一件具体的事、一组具体的数据。',
+    '  判 fact 时，你必须在 checkable 字段里写清楚「怎么核实」。',
+    '  例：「2025年10月29日，英伟达市值突破5万亿美元」→ 查当天行情',
+    '  例：「美国国会议员质询黄仁勋时，多次读错英伟达名字」→ 查听证会录像',
+    '  例：「方博得过世乒赛全满贯」→ 查赛事记录',
+    '  例：「黄仁勋表示AI没有泡沫」→ 查他的公开发言记录',
+    '  ⚠ 转述别人说的话，是 fact：「他说过」这件事可以核实，',
+    '    哪怕被转述的内容本身是预测或评价（「他表示能带来5000亿收入」仍是 fact）。',
+    '',
+    'opinion：需要人来判断的话——评价、主张、预测、因果归因、泛泛而论的道理。',
+    '  它也可能说得很肯定、很像在陈述事实，但仍然没有唯一答案。',
+    '  例：「樊振东是国乒的紫薇星」→ 比喻式褒奖',
+    '  例：「攒钱不是为了数字，是为了有说「不」的底气」→ 价值主张',
+    '  例：「我认为黑客松的出现是科技发展的结果」→ 因果归因',
+    '  例：「参加黑客松，哪怕没拿奖也会有很多收获」→ 预测',
+    '',
+    'experience：说话人自己身上发生过的事。有具体时空、有动作、有事情经过，是「我经历过的」。',
+    '  中文常省略主语——「去年被裁」「大学时靠攒钱攒出应急资金」没有「我」，也是在讲自己的事。',
+    '  例：「大学时，通过攒钱攒出一笔应急资金，让我遇事不慌张」',
+    '  例：「有一次参加黑客松，一个 bug 怎么修都不对，最后大佬看了一下就解决了」',
+    '  ⚠ 只要句子里有一件「发生过的、有经过的事」，哪怕它带着情绪、带着评价，',
+    '    也先判 experience，不要判 opinion。',
+    '    有经过（先…后来…最后…）是它最硬的特征。',
+    '',
+    'question：在发问。句尾有「吗/呢/？」，或有疑问词（多少/为什么/怎么/是否/该不该/多大…）。',
+    '  例：「英伟达的市值有多少是泡沫」「攒钱该攒到多少才算有安全感」',
+    '  ⚠ 例外是反问：「你有什么资格来质询我？」有问的形式但实质是表态 → opinion。',
+    '',
+    '━━ 三类"看起来像事实、其实不能核实"的话，判 opinion ━━',
+    '',
+    '① 预测——还没发生，核不了。',
+    '  「参加黑客松也会有很多收获」「AI 会取代大部分工作」「他一定能打到洛杉矶」',
+    '',
+    '② 归因——把两件事连成因果，是解释，不是记录。',
+    '  「黑客松的出现是科技发展的结果」「开源社区推动了技术进步」「这场胜利源于他的心态」',
+    '  注意：如果归因的是一个具体事件且有据可查（「因为暴雨，比赛延期」），仍可判 fact。',
+    '',
+    '③ 泛论——说的是一类事，不是一件具体的事。',
+    '  「这种比赛对大学生成长有很大帮助」「创业比打工更能锻炼人」「读书没用」',
+    '',
+    '━━ 叙事句：讲一件发生过的事 —— 一律 experience ━━',
+    '',
+    '句子里有一件「发生过的事」，就是经历或事实，不是观点。',
+    '识别它看三个东西：时间、人物、事情经过。',
+    '  「有一次参加黑客松的时候，有一个 bug 怎么修都修不对，最后大佬看了一下就解决了」',
+    '    → experience（有时间「有一次」，有经过「修不对→大佬看→解决」）',
+    '  「我在食堂排队，前面的人突然晕倒了」→ experience',
+    '  「那次我们队熬到凌晨四点」→ experience',
+    '',
+    '⚠ 叙事句里常夹着疑问词，那不是提问：',
+    '  「怎么修都修不对」「怎么说都不听」——「怎么…都…」是让步，等于「无论怎么」。',
+    '⚠ 叙事句里常夹着评价词，那也不影响它是经历：',
+    '  「大佬很快就解决了」里的「很快」是在描述，不是在评价能力高低。',
+    '',
+    '━━ 让步句：虽然 / 哪怕 / 但…还是 —— 一律 opinion ━━',
+    '',
+    '「虽然…但是…」「哪怕…也…」「即使…还是…」这类句子，',
+    '说话人是在权衡之后下判断，不是在报告一件事。它一定有立场。',
+    '  「但虽然如此，懂技术的人在黑客松中做的还是更有保障」→ opinion',
+    '    （在比较「懂技术」和「不懂技术」谁更稳，是判断，不是记录）',
+    '  「参加黑客松，哪怕最后没拿奖，也会有很多收获」→ opinion（在预测）',
+    '  「他虽然年轻，但做事很稳」→ opinion（在评价这个人）',
+    '  ⚠ 这类句子里常出现「更 / 还是 / 也」，它们是比较和让步的标记，',
+    '    不是疑问，也不是可核实的数据。',
+    '',
+    '━━ 两个容易搞反的地方 ━━',
+    '',
+    '· 有「我认为 / 我觉得 / 在我看来」，一律 opinion。不管后面接的是不是事实，',
+    '  只要加了这个前缀，就是说话人的看法。',
+    '',
+    '· 有「我」不一定是经历。「我觉得…」是观点；「我去过 / 我遇到」才是经历。',
+    '',
+    '━━ 最后自检 ━━',
+    '',
+    '判完 fact 之后，再问自己一次：checkable 里写的那句「怎么核实」，是真的能核，还是我在打圆场？',
+    '如果只能写出「这是公认的」「大家都知道」「显而易见」，说明它核不了——改判 opinion。',
+    '',
+    '只返回 JSON：',
+    '{"kind":"fact","confidence":0.9,"checkable":"查2025年10月29日纳斯达克行情"}',
+    '',
+    'kind：question / experience / fact / opinion 之一。',
+    'confidence：0 到 1。',
+    'checkable：仅当 kind=fact 时必填，一句话写清怎么核实；非 fact 时给空字符串。',
+    '不要输出解释，不要用 Markdown 代码块。'
   ].join('\n');
 }
 
@@ -680,7 +1045,37 @@ async function classifyByAI(text, note) {
     confidence = 1;
   }
 
-  return { kind: parsed.kind, confidence: confidence };
+  let kind = parsed.kind;
+
+  // 自检：判成 fact，就必须能说出「怎么核实」。
+  // 说不出来，说明它核不了——那它其实是观点。
+  // 这一步拦的是「很像事实的论断句」：预测、归因、泛论。
+  if (kind === 'fact') {
+    const checkable = String(parsed.checkable || '').trim();
+    if (!isCheckable(checkable)) {
+      kind = 'opinion';
+      confidence = Math.min(confidence, 0.7);
+    }
+  }
+
+  return { kind: kind, confidence: confidence };
+}
+
+// 「怎么核实」写得空，等于没写。
+// 只接受提到具体凭据的说法：数据、记录、录像、原文、名单、时间、机构名…
+function isCheckable(text) {
+  const t = String(text || '').trim();
+  if (t.length < 4) {
+    return false;
+  }
+
+  // 打圆场的说法，直接判定为核不了
+  if (/(公认|大家都知道|众所周知|显而易见|不言而喻|无需证明|不必多说|常识)/.test(t)) {
+    return false;
+  }
+
+  // 必须有具体的凭据来源
+  return /(数据|统计|记录|名单|报表|财报|行情|公告|原文|录像|录音|报道|新闻|文件|合同|判决|论文|官方|官网|数据库|赛程|比分|票房|销量|价格|时间|日期|\d{4}|据|查|翻|调取|对比)/.test(t);
 }
 
 // ----- 3. 创作建议（只给组织方向，不写正文）-----
@@ -1281,6 +1676,9 @@ function addFragment(text, note, source, fixedKind, extra) {
     note: (note || '').trim(),
     kind: fixedKind || ruleResult.kind,
     confidence: fixedKind ? 1 : ruleResult.confidence,
+    kindVersion: CLASSIFIER_VERSION,
+    // 确定性结论（疑问句 / 明确主观标记）：不允许 AI 推翻
+    kindLocked: !fixedKind && !!ruleResult.locked,
     source: source,
     createdAt: Date.now()
   };
@@ -1304,8 +1702,8 @@ function addFragment(text, note, source, fixedKind, extra) {
           return item.id === fragment.id;
         })[0];
 
-        // 用户已经手动定过类，就不再被 AI 覆盖
-        if (target && !target.kindFixed && target.kind !== result.kind) {
+        // 用户手动定过类、或本地规则给出的是确定性结论，都不被 AI 覆盖
+        if (target && !target.kindFixed && !target.kindLocked && target.kind !== result.kind) {
           target.kind = result.kind;
           target.confidence = result.confidence;
           commit(true);
@@ -1422,6 +1820,102 @@ async function repairUndecided(force) {
   repairing = false;
 }
 
+// ===== 分类复核通道 =====
+// 为什么需要这个：
+// 碎片一旦被判类，就再也没有机会改。旧版本只重判「未定」，
+// 判错了（比如把一句评价判成问题）就会永远停在错的格子里。
+// 这里给一条能真正改写已有结果的通道：让 AI 重新看一遍。
+let rechecking = false;
+
+async function recheckKinds(options) {
+  const opts = options || {};
+
+  if (rechecking || !useBackendAI()) {
+    return { changed: 0, skipped: true };
+  }
+
+  const targets = fragments.filter(function (fragment) {
+    if (!fragment || fragment.kindFixed) {
+      return false;
+    }
+    if (opts.all) {
+      return true;
+    }
+    // 旧版本的：全部重看
+    if (fragment.kindVersion !== CLASSIFIER_VERSION) {
+      return true;
+    }
+    // 版本已是最新、但被判成「观点」的，也重看一次。
+    // 原因是「观点」是历史误判的重灾区：
+    // 叙事句、可核实的事，过去都可能被倒进这一格。
+    // 这条通道正是为了给它们翻案——不翻案的话，错误会永久留着。
+    if (fragment.kind === 'opinion' && !fragment.kindRechecked) {
+      return true;
+    }
+    return false;
+  });
+
+  if (targets.length === 0) {
+    if (opts.toast) {
+      showToast('分类都是最新的，没有需要复核的碎片');
+    }
+    return { changed: 0 };
+  }
+
+  const limit = typeof opts.limit === 'number' ? opts.limit : targets.length;
+  const list = targets.slice(0, limit);
+
+  rechecking = true;
+
+  if (opts.toast) {
+    showToast('正在用 AI 复核 ' + list.length + ' 条碎片的分类…', 8000);
+  }
+
+  let changed = 0;
+
+  for (let i = 0; i < list.length; i += 1) {
+    const item = list[i];
+
+    try {
+      const result = await classifyWithRetry(item.text, item.note || '');
+
+      const alive = fragments.filter(function (fragment) {
+        return fragment.id === item.id;
+      })[0];
+
+      if (!alive || alive.kindFixed) {
+        continue;
+      }
+
+      alive.kindVersion = CLASSIFIER_VERSION;
+      // 打过标记就不再重复复核，避免每次刷新都调接口
+      alive.kindRechecked = true;
+
+      if (result.kind && result.kind !== 'undecided' && result.kind !== alive.kind) {
+        alive.kind = result.kind;
+        alive.confidence = result.confidence;
+        // AI 重判的结果才是最新的，解除本地规则留下的锁定
+        alive.kindLocked = false;
+        changed += 1;
+        commit(true);
+      }
+    } catch (error) {
+      // 这一条先留着，下次再复核
+    }
+  }
+
+  rechecking = false;
+
+  if (changed > 0) {
+    commit(true);
+    showToast('已修正 ' + changed + ' 条碎片的分类');
+  } else if (opts.toast) {
+    showToast('复核完成，分类没有问题');
+  }
+
+  return { changed: changed };
+}
+
 // 点类别标签：弹一个小选单，手动指定这条碎片属于哪一格
 function openKindPicker(anchorEl, fragment) {
   const existing = document.getElementById('kindPicker');
@@ -1490,11 +1984,27 @@ function saveQuickInput() {
 // 列表渲染
 // ============================================================
 function deleteFragment(id) {
+  // 没有 id 就不知道删哪一条。
+  // 之前这里直接用 filter(f => f.id !== id)：
+  // 一旦 id 是 undefined，所有「没有 id 的碎片」都会满足 f.id !== undefined，
+  // 于是一次点击把整个暗格清空。必须先挡住这种情况。
+  if (id === undefined || id === null || id === '') {
+    console.warn('[notenest] 这条碎片没有 id，无法删除');
+    showToast('这条碎片缺少编号，请刷新后再试');
+    return;
+  }
+
+  const key = String(id);
+
   // 先记墓碑，再删。插件下次推同样的 id 过来时会被跳过
-  markDeleted(id);
+  markDeleted(key);
 
   fragments = fragments.filter(function (fragment) {
-    return fragment.id !== id;
+    if (!fragment || fragment.id === undefined || fragment.id === null) {
+      // 没有 id 的碎片不参与按 id 删除，避免被连带清掉
+      return true;
+    }
+    return String(fragment.id) !== key;
   });
   commit(true);
 }
@@ -1507,34 +2017,20 @@ function createStat(icon, count) {
 }
 
 // 「偏」状态下的缺口提示文字（判定规则与插件一致）
-function buildMissingHint(questionCount, experienceCount, opinionCount) {
-  const missingQuestion = questionCount === 0;
-  const missingExperience = experienceCount === 0;
-  const missingOpinion = opinionCount === 0;
+function buildMissingHint(kinds) {
+  const missing = [];
+  if (kinds.question === 0) missing.push('疑问');
+  if (kinds.experience === 0) missing.push('经历');
+  if (kinds.fact === 0) missing.push('事实');
+  if (kinds.opinion === 0) missing.push('观点');
 
-  if (missingQuestion && missingExperience && missingOpinion) {
-    return '还缺疑问、经历和观点';
+  if (missing.length === 0) {
+    return '';
   }
-  if (missingExperience && missingOpinion) {
-    return '还缺经历和观点';
+  if (missing.length === 1) {
+    return '还缺一个' + (missing[0] === '观点' ? '你自己的判断' : missing[0]);
   }
-  if (missingQuestion && missingExperience) {
-    return '还缺疑问和经历';
-  }
-  if (missingQuestion && missingOpinion) {
-    return '还缺疑问和观点';
-  }
-  if (missingQuestion) {
-    return '还缺一个切入的疑问';
-  }
-  if (missingExperience) {
-    return '还缺经历或事实';
-  }
-  if (missingOpinion) {
-    return '还缺你自己的判断';
-  }
-
-  return '';
+  return '还差' + missing.join('、');
 }
 
 function createTopicHead(group, index) {
@@ -1551,11 +2047,13 @@ function createTopicHead(group, index) {
 
   const questionCount = countKind(group.fragments, 'question');
   const factCount = countKind(group.fragments, 'fact');
-  // 经历 + 事实合成一个桶（与插件一致）
-  const experienceCount = group.fragments.filter(function (fragment) {
-    return fragment.kind === 'experience' || fragment.kind === 'fact';
-  }).length;
   const opinionCount = countKind(group.fragments, 'opinion');
+  // 只数「经历」。
+  // 这里原来把「经历 + 事实」合成一个桶（早期为了跟插件对齐），
+  // 导致界面上「历 0 事 1」，状态却按「历 1」算，
+  // 于是出现「还差 1 格」和实际缺 2 格对不上的情况。
+  // 现在已经按四格展示，就必须按四格来数。
+  const experienceCount = countKind(group.fragments, 'experience');
 
   const statsEl = document.createElement('span');
   statsEl.className = 'topic-stats';
@@ -1564,20 +2062,32 @@ function createTopicHead(group, index) {
   statsEl.appendChild(createStat('事', factCount));
   statsEl.appendChild(createStat('观', opinionCount));
 
-  // 齐 / 偏 / 少 —— 判定规则保持不变
-  const total = group.fragments.length;
+  // 状态只有一套口径：四格里齐了几格。
+  // 之前这里只算「问 / 历 / 观」三类、不看事实，
+  // 而下面的「可以动笔」提示算的是「有内容的类别数」，
+  // 两套口径不一致，会出现「还差点料」和「差不多可以动笔了」同时显示。
+  const kinds = {
+    question: questionCount,
+    experience: experienceCount,
+    fact: factCount,
+    opinion: opinionCount
+  };
+  const filled = Object.keys(kinds).filter(function (key) {
+    return kinds[key] > 0;
+  }).length;
+
   let statusText = '再攒攒';
   let statusClass = 'status-few';
 
-  if (questionCount >= 1 && experienceCount >= 1 && opinionCount >= 1) {
-    statusText = '可以拼一篇了';
+  if (filled >= 4) {
+    statusText = '四格齐了';
     statusClass = 'status-full';
-  } else if (total >= 3) {
-    statusText = '还差点料';
+  } else if (filled >= 2) {
+    statusText = '还差' + (4 - filled) + '格';
     statusClass = 'status-partial';
   }
 
-  const dotFlags = [questionCount > 0, experienceCount > 0, opinionCount > 0];
+  const dotFlags = [questionCount > 0, experienceCount > 0, factCount > 0, opinionCount > 0];
   const dotsEl = document.createElement('span');
   dotsEl.className = 'topic-dots';
 
@@ -1605,28 +2115,28 @@ function createTopicHead(group, index) {
   if (statusClass === 'status-partial') {
     const hintEl = document.createElement('div');
     hintEl.className = 'topic-hint';
-    hintEl.textContent = buildMissingHint(questionCount, experienceCount, opinionCount);
+    hintEl.textContent = buildMissingHint(kinds);
     headerEl.appendChild(hintEl);
   }
 
-  // 攒齐提示：1 类不提示；2-3 类提示「差不多可以动笔」；4 类提示「凑齐完整回答的料」
-  const distinctCount = countDistinctKinds(group.fragments);
 
-  if (distinctCount >= 2) {
+  if (filled >= 3) {
     const readyEl = document.createElement('div');
     readyEl.className = 'topic-ready';
 
     const readyText = document.createElement('span');
     readyText.className = 'topic-ready-text';
-    readyText.textContent = distinctCount >= 4
-      ? '✦ 围绕「' + group.topic + '」你凑齐了一篇完整回答的料'
-      : '✦ 围绕「' + group.topic + '」你差不多可以动笔了';
+    // 与上面的状态标签用同一个数字：齐 4 格才说「凑齐」，齐 3 格说「差一格也能写」。
+    // 少于 3 格不显示这句话——那时状态标签已经在提示缺哪几格，再说一遍是噪音。
+    readyText.textContent = filled >= 4
+      ? '✦ 围绕「' + group.topic + '」四格齐了，料够了'
+      : '✦ 围绕「' + group.topic + '」差一格，也能先写起来';
 
     const actionsEl = document.createElement('div');
     actionsEl.className = 'topic-ready-actions';
 
     // 「看看能怎么拼」只在四类齐全时出现
-    if (distinctCount >= 4) {
+    if (filled >= 4) {
       const skeletonButton = document.createElement('button');
       skeletonButton.type = 'button';
       skeletonButton.className = 'topic-ready-button';
@@ -1842,13 +2352,21 @@ function requestDeleteGroup(group) {
   showConfirm('你确定要删除这个灵感小盒吗', function () {
     const ids = {};
     group.fragments.forEach(function (fragment) {
-      ids[fragment.id] = true;
+      if (!fragment || fragment.id === undefined || fragment.id === null || fragment.id === '') {
+        return;
+      }
+      ids[String(fragment.id)] = true;
       // 整盒删除也要记墓碑，否则插件重推时会整盒复活
-      markDeleted(fragment.id);
+      markDeleted(String(fragment.id));
     });
 
+    // 只删真正属于这个盒子的 id。
+    // 缺 id 的碎片不参与匹配，否则 ids[undefined] 会连带删掉所有缺 id 的碎片。
     fragments = fragments.filter(function (fragment) {
-      return !ids[fragment.id];
+      if (!fragment || fragment.id === undefined || fragment.id === null) {
+        return true;
+      }
+      return !ids[String(fragment.id)];
     });
 
     commit(true);
@@ -1907,7 +2425,7 @@ function createTopicInspire(group, items) {
   // 只在整页第一只出现 —— 每个盒子都站一只反而吵。
   if (!(state && state.open) && !document.querySelector('.ks-coach--seek')) {
     wrapEl.appendChild(createKanshanCoach({
-      text: '这一盒还差点料？<strong>点右边「找一找」</strong>，我去知乎帮你捞几条',
+      text: '这一盒还差点料？<strong>点下面「找一找」</strong>，我去知乎帮你捞几条',
       figure: 'beret',
       motion: 'peek',
       className: 'ks-coach--seek'
@@ -2390,13 +2908,44 @@ function normalizeUndecidedKinds(list) {
 
   list.forEach(function (fragment) {
     if (!fragment) return;
-    if (fragment.kind && fragment.kind !== 'undecided' && KIND_LABELS[fragment.kind]) {
+
+    const hasKind = fragment.kind && fragment.kind !== 'undecided' && KIND_LABELS[fragment.kind];
+
+    // 旧版本分的类，用新规则重判一次。
+    // 没有这一步，修复前被误判成「观点」的碎片会一直是观点——
+    // 因为下面那段只处理「待确认」，不会碰已经有类别的。
+    // 用户手动改过的（kindFixed）绝不覆盖。
+    if (hasKind && !fragment.kindFixed &&
+        fragment.kindVersion !== CLASSIFIER_VERSION) {
+      // 有 AI 时，旧碎片的复核交给 AI —— 它才是语义判断的权威。
+      // 之前这里用本地关键词规则重判，本地判错就会把错误固化下来，
+      // 而且之后再没有机会改回来。
+      // 这里先不动界面，等后台的复核通道出结果。
+      if (useBackendAI()) {
+        return;
+      }
+
+      // 离线（没有 AI）时才用本地规则兜底
+      const redo = classifyByRules(fragment.text, fragment.note || '');
+      fragment.kindVersion = CLASSIFIER_VERSION;
+      if (redo.kind && redo.kind !== 'undecided' && redo.kind !== fragment.kind) {
+        fragment.kind = redo.kind;
+        fragment.confidence = redo.confidence;
+      }
+      fragment.kindLocked = !!redo.locked;
+      changed = true;
       return;
     }
+
+    if (hasKind) {
+      return;
+    }
+
     const guessed = guessKindByShape(fragment.text);
     if (guessed && guessed !== fragment.kind) {
       fragment.kind = guessed;
       if (!fragment.confidence) fragment.confidence = 0.2;
+      fragment.kindVersion = CLASSIFIER_VERSION;
       changed = true;
     }
   });
@@ -5029,6 +5578,15 @@ clearButton.addEventListener('click', function () {
   commit();
 });
 
+// 设置面板里的「重新识别全部分类」：让 AI 把每一条都重新看一遍。
+// 用户手动改过的（kindFixed）不动。
+const recheckButton = document.getElementById('recheckButton');
+if (recheckButton) {
+  recheckButton.addEventListener('click', function () {
+    recheckKinds({ all: true, toast: true });
+  });
+}
+
 settingsButton.addEventListener('click', function () {
   settingsPanel.classList.toggle('is-open');
 });
@@ -5563,3 +6121,9 @@ loadZhihuHotList();
 setTimeout(function () {
   repairUndecided();
 }, 1200);
+
+// 再往后：用 AI 复核旧版本的分类结果。
+// 这一步会自动修好「修复前存进去、被误判」的碎片，不需要用户删掉重存。
+setTimeout(function () {
+  recheckKinds({ limit: 20 });
+}, 3200);
